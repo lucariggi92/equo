@@ -17,6 +17,21 @@ L'app si apre su http://localhost:5173. Per fermarla: Ctrl + C nel terminale.
 
 Altri comandi: `npm run build` (versione di produzione in `dist/`), `npm run lint`, `npm run preview`.
 
+## Test nel browser
+
+`npm run test:browser` prova sei percorsi completi, come li farebbe un utente, sia su computer sia su un telefono piccolo (iPhone SE): 12 prove in tutto, circa 3 minuti.
+
+| Percorso | Cosa controlla |
+|---|---|
+| Tagliando della Panda | dalla prima domanda al verdetto: «Preventivo Equo», 242,84 €, +7,16 €, e i dati giusti inviati all'API |
+| Dati insufficienti | niente verdetto, «Mancano: Candela», stima parziale, niente messaggio per il meccanico |
+| Tasto indietro | il gesto indietro del browser torna alla domanda precedente (le risposte restano) senza uscire dal sito; dal risultato la freccia riporta al riepilogo |
+| Tema chiaro e scuro | il pulsante cambia i colori e la scelta resta dopo aver ricaricato la pagina |
+| Tutto nello schermo | a ogni domanda il pulsante Avanti è visibile per intero e la pagina non scorre di lato |
+| API che non risponde | compare «Riprova» e, quando il servizio torna, le regioni si caricano |
+
+Non servono l'API né il database: le risposte dell'API sono in `tests/dati/` (copiate dall'API vera il 30/11/2026) e le restituisce il test. Si prova il sito compilato, su una porta a parte (5174): i test girano anche con il sito di sviluppo aperto. Il browser è Edge, già presente su Windows; su un altro sistema: `npx playwright install chromium`, poi `EQUO_BROWSER=chromium npm run test:browser`.
+
 ## Configurazione
 
 `VITE_API_URL` è l'indirizzo dell'API. In sviluppo può restare vuoto: il sito usa http://localhost:8000/api. Online va impostato (copia `.env.example` in `.env`) e l'indirizzo del sito va messo in `FRONTEND_URL` del backend, altrimenti il browser blocca le risposte. `.env` non va su git.

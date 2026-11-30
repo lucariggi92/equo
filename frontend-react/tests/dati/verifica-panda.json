@@ -1,0 +1,113 @@
+{
+  "dettaglio": [
+    {
+      "tipo": "ricambio",
+      "voce": "Candela",
+      "quantita": "4.00",
+      "produttore": "NGK",
+      "codice": "ZKR7A-10",
+      "generico": false,
+      "prezzo_unitario_netto": "6.55",
+      "metodo": "rilevato",
+      "ricarico_pct": "25",
+      "totale_netto": "32.75",
+      "da": "28.61",
+      "a": "36.89"
+    },
+    {
+      "tipo": "ricambio",
+      "voce": "Filtro abitacolo",
+      "quantita": "1.00",
+      "produttore": "MANN-FILTER",
+      "codice": "CU 20 006",
+      "generico": false,
+      "prezzo_unitario_netto": "16.54",
+      "metodo": "indicativo",
+      "ricarico_pct": "25",
+      "totale_netto": "20.68",
+      "da": "20.68",
+      "a": "20.68"
+    },
+    {
+      "tipo": "ricambio",
+      "voce": "Filtro aria",
+      "quantita": "1.00",
+      "produttore": "MANN-FILTER",
+      "codice": "C 2859",
+      "generico": false,
+      "prezzo_unitario_netto": "9.25",
+      "metodo": "indicativo",
+      "ricarico_pct": "25",
+      "totale_netto": "11.56",
+      "da": "11.56",
+      "a": "11.56"
+    },
+    {
+      "tipo": "ricambio",
+      "voce": "Filtro olio",
+      "quantita": "1.00",
+      "produttore": "MANN-FILTER",
+      "codice": "W 610/3",
+      "generico": false,
+      "prezzo_unitario_netto": "8.06",
+      "metodo": "rilevato",
+      "ricarico_pct": "25",
+      "totale_netto": "10.08",
+      "da": "5.51",
+      "a": "14.64"
+    },
+    {
+      "tipo": "ricambio",
+      "voce": "Olio motore",
+      "quantita": "2.80",
+      "produttore": "GENERICO",
+      "codice": "Olio motore - equivalente",
+      "generico": true,
+      "prezzo_unitario_netto": "13.67",
+      "metodo": "mediana_categoria",
+      "ricarico_pct": "25",
+      "totale_netto": "47.85",
+      "da": "36.55",
+      "a": "53.05"
+    },
+    {
+      "tipo": "manodopera",
+      "voce": "Manodopera (tempario, tariffa assunzione)",
+      "quantita": "1.41",
+      "produttore": null,
+      "codice": null,
+      "generico": null,
+      "prezzo_unitario_netto": "54.00",
+      "metodo": "assunzione",
+      "ricarico_pct": null,
+      "totale_netto": "76.14",
+      "da": "76.14",
+      "a": "76.14"
+    }
+  ],
+  "riepilogo": {
+    "ricambi_netto": "98.33",
+    "ricarico_netto": "24.58",
+    "manodopera_netto": "76.14",
+    "imponibile": "199.05",
+    "iva": "43.79",
+    "stima_iva_inclusa": "242.84",
+    "stima_da": "218.43",
+    "stima_a": "259.79",
+    "ricambi_richiesti": 5,
+    "ricambi_con_prezzo": 5,
+    "ricambi_verificati_pct": "35",
+    "ricambi_indicativi_pct": "26",
+    "ricambi_stimati_pct": "39",
+    "manodopera_presente": true,
+    "completo": true,
+    "mancanti": []
+  },
+  "verdetto": {
+    "preventivo": "250.00",
+    "scostamento_pct": "2.9",
+    "esito": "equo",
+    "avviso": null
+  },
+  "preventivo_iva_inclusa": "250.00"
+}
