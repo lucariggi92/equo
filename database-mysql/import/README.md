@@ -34,6 +34,7 @@ Il report elenca le righe accettate e quelle scartate, con il motivo.
 - **Mercato** (taratura M8 senza fatture): tariffe orarie (`tariffa_oraria`, per tipo di officina e area) e prezzi al cliente (`prezzo_intervento`, per variante e intervento), con IVA sì/no e anno di riferimento. La tabella `market_benchmarks` si svuota e si ricarica a ogni import.
 - Tutto in una transazione: se qualcosa va storto nel database, non si salva niente.
 - Rieseguibile: un prezzo uguale non crea righe nuove; un prezzo diverso chiude il vecchio (`valido_al`) e apre il nuovo.
+- **Righe cancellate dall'Excel**: il database riflette sempre l'Excel. Quello che non c'è più si toglie: composizione, codici, ricambi che nessuna auto usa (con i loro prezzi), riferimenti, ore, versioni, modelli, marche e fonti non più usate. Prezzi, tariffe e ricarichi correnti si chiudono con `valido_al`, così resta lo storico. Una versione con richieste degli utenti non si cancella: resta senza dati e il report la segnala. Se un foglio manca o non ha nessuna riga valida, le sue righe nel database non si toccano (un file sbagliato non svuota il database). Il report elenca quante righe sono state tolte; con `--prova` si vede prima cosa verrebbe tolto.
 
 ## Dall'area riservata (task L8)
 

@@ -20,11 +20,14 @@ Cosa fa:
 4. D5: dove manca il prezzo rilevato lo stima con una scala dichiarata (indicativo, rapporto tra qualità,
    mediana di marca, mediana di categoria), marcata da_avvalorare; per i pezzi senza codice crea un ricambio
    generico di categoria; misura l'affidabilità delle stime con un backtest sui prezzi reali;
-5. genera un unico script SQL e lo esegue in una transazione (tutto o niente);
-6. scrive il report in import/report-import.txt (righe caricate e scartate, con il motivo).
+5. toglie dal database quello che nell'Excel non c'è più (F6): composizione, codici, ricambi non usati, riferimenti,
+   ore, versioni, modelli, marche e fonti si cancellano; prezzi, tariffe e ricarichi correnti si chiudono (valido_al).
+   Le versioni con richieste degli utenti restano. Un foglio assente o senza righe valide non fa togliere niente;
+6. genera un unico script SQL e lo esegue in una transazione (tutto o niente);
+7. scrive il report in import/report-import.txt (righe caricate, scartate e tolte, con il motivo).
 
 È rieseguibile: le anagrafiche si aggiornano, un prezzo uguale a quello corrente non crea righe nuove,
-un prezzo diverso chiude il vecchio (valido_al) e apre il nuovo.
+un prezzo diverso chiude il vecchio (valido_al) e apre il nuovo. Il database riflette sempre l'Excel.
 Nessuna dipendenza oltre a openpyxl; il database si raggiunge con il client mysql e equo_import.local.cnf.
 """
 import datetime as dt
@@ -63,7 +66,24 @@ OFFICINE = {'concessionaria', 'generica', 'catena'}
 TIPI_FONTE = {'listino_ufficiale', 'ecommerce', 'catalogo_produttore', 'fattura', 'officina', 'tempario', 'assunzione', 'altro'}
 AREE = {'nazionale', 'nord', 'centro', 'sud'}
 
+# tabelle temporanee con le chiavi delle righe presenti nell'Excel (F6): nome -> (colonne, chiave primaria)
+TIENI = {
+    '_tieni_varianti': ('id SMALLINT UNSIGNED', 'id'),
+    '_tieni_composizione': ('variante_id SMALLINT UNSIGNED, intervento_id TINYINT UNSIGNED, componente_id SMALLINT UNSIGNED',
+                            'variante_id, intervento_id, componente_id'),
+    '_tieni_qualita': ('variante_id SMALLINT UNSIGNED, componente_id SMALLINT UNSIGNED, qualita VARCHAR(20)',
+                       'variante_id, componente_id, qualita'),
+    '_tieni_ricambi': ('id INT UNSIGNED', 'id'),
+    '_tieni_prezzi': ('ricambio_id INT UNSIGNED', 'ricambio_id'),
+    '_tieni_riferimenti': ('id INT UNSIGNED', 'id'),
+    '_tieni_ore': ('variante_id SMALLINT UNSIGNED, intervento_id TINYINT UNSIGNED', 'variante_id, intervento_id'),
+    '_tieni_tariffe': ('regione_id TINYINT UNSIGNED, tipo_officina VARCHAR(20)', 'regione_id, tipo_officina'),
+    '_tieni_ricarichi': ('tipo_officina VARCHAR(20), tipo_fonte VARCHAR(20)', 'tipo_officina, tipo_fonte'),
+    '_rimossi': ('n_ordine TINYINT UNSIGNED, cosa VARCHAR(80), righe INT', 'n_ordine'),
+}
+
 scarti = []      # (foglio, riga, motivo)
+avvisi = []      # pulizie saltate o righe che non si possono togliere (F6)
 GRUPPI = {}      # fonte -> gruppo societario (negozi dello stesso gruppo valgono come uno)
 caricati = defaultdict(int)
 
@@ -194,6 +214,13 @@ def main(path, prova):
     sql = ["-- Generato da import/importa_dati.py il " + dt.datetime.now().strftime('%Y-%m-%d %H:%M'),
            f"USE `{DATABASE}`;", "START TRANSACTION;"]
     oggi = dt.date.today()
+    # F6: le righe accettate finiscono in tabelle temporanee "da tenere"; alla fine tutto ciò che nel database
+    # non c'è più nell'Excel si toglie (o, per prezzi e tariffe con storico, si chiude con valido_al)
+    sql += ["DROP TEMPORARY TABLE IF EXISTS " + t + ";" for t in TIENI]
+    sql += [f"CREATE TEMPORARY TABLE {t} ({colonne}, PRIMARY KEY ({chiave}));" for t, (colonne, chiave) in TIENI.items()]
+
+    def tieni(tabella, select):
+        sql.append(f"INSERT IGNORE INTO {tabella} {select};")
 
     # ------------------------------------------------------------ Varianti
     varianti = {}
@@ -238,6 +265,7 @@ def main(path, prova):
             "cambio = VALUES(cambio), "
             "olio_specifica = VALUES(olio_specifica), anno_produzione_inizio = VALUES(anno_produzione_inizio), "
             "anno_produzione_fine = VALUES(anno_produzione_fine);")
+        tieni('_tieni_varianti', f"SELECT {variante_sql(chiave)}")
         caricati['Varianti'] += 1
 
     def variante_ok(foglio, n, r):
@@ -267,6 +295,8 @@ def main(path, prova):
             f"SELECT {variante_sql(chiave)}, i.id, c.id, {qta} FROM interventions i, components c "
             f"WHERE i.nome = {q(interv)} AND c.descrizione = {q(comp)} "
             "ON DUPLICATE KEY UPDATE quantita = VALUES(quantita);")
+        tieni('_tieni_composizione', f"SELECT {variante_sql(chiave)}, i.id, c.id FROM interventions i, components c "
+                                     f"WHERE i.nome = {q(interv)} AND c.descrizione = {q(comp)}")
         comp_var[chiave].add(comp)
         caricati['Composizione'] += 1
 
@@ -302,6 +332,8 @@ def main(path, prova):
             f"SELECT {variante_sql(chiave)}, c.id, {q(qual)}, s.id FROM components c, spare_parts s "
             f"WHERE c.descrizione = {q(comp)} AND s.produttore = {q(prod)} AND s.codice = {q(cod)} "
             "ON DUPLICATE KEY UPDATE ricambio_id = VALUES(ricambio_id);")
+        tieni('_tieni_qualita', f"SELECT {variante_sql(chiave)}, c.id, {q(qual)} FROM components c WHERE c.descrizione = {q(comp)}")
+        tieni('_tieni_ricambi', f"SELECT id FROM spare_parts WHERE produttore = {q(prod)} AND codice = {q(cod)}")
         caricati['Codici'] += 1
 
     # ------------------------------------------------------------ Prezzi
@@ -338,6 +370,7 @@ def main(path, prova):
         n_c = max(1, min(int(n_c), 255))
         sql.append(f"-- Prezzo {prod} {cod} ({metodo})")
         sql.append(f"SET @rid = (SELECT id FROM spare_parts WHERE produttore = {q(prod)} AND codice = {q(cod)});")
+        tieni('_tieni_prezzi', "SELECT @rid")
         sql.append("SET @cur = (SELECT id FROM part_prices WHERE ricambio_id = @rid AND valido_al IS NULL);")
         sql.append(f"SET @same = (SELECT COUNT(*) FROM part_prices WHERE id = @cur AND prezzo_netto = {prezzo} "
                    f"AND n_campioni = {n_c} AND tipo_fonte = {q(tipo_prezzo)} AND metodo = {q(metodo)});")
@@ -419,6 +452,7 @@ def main(path, prova):
         sql.append("INSERT INTO reference_prices (componente_id, qualita, produttore, codice, sottotipo, prezzo_netto, fonte_id, data_rilevazione) "
                    f"SELECT c.id, {q(qual)}, {q(prod)}, {q(cod)}, {q(testo(r.get('Sottotipo')))}, {netto}, @fid, {q(d)} FROM components c WHERE c.descrizione = {q(comp)} "
                    "ON DUPLICATE KEY UPDATE prezzo_netto = VALUES(prezzo_netto), data_rilevazione = VALUES(data_rilevazione);")
+        tieni('_tieni_riferimenti', f"SELECT id FROM reference_prices WHERE produttore = {q(prod)} AND codice = {q(cod)} AND fonte_id = @fid")
         caricati['Riferimenti'] += 1
 
     # base dati statistica: riferimenti + prezzi reali dei nostri codici (un valore per codice)
@@ -519,6 +553,8 @@ def main(path, prova):
                     f"SELECT {variante_sql(chiave)}, c.id, {q(qual)}, s.id FROM components c, spare_parts s "
                     f"WHERE c.descrizione = {q(comp)} AND s.produttore = 'GENERICO' AND s.codice = {q(code[1])} "
                     "ON DUPLICATE KEY UPDATE ricambio_id = VALUES(ricambio_id);")
+                tieni('_tieni_qualita', f"SELECT {variante_sql(chiave)}, c.id, {q(qual)} FROM components c WHERE c.descrizione = {q(comp)}")
+                tieni('_tieni_ricambi', f"SELECT id FROM spare_parts WHERE produttore = 'GENERICO' AND codice = {q(code[1])}")
                 generici += 1
 
     # stime per tutti i codici ancora senza prezzo
@@ -568,6 +604,7 @@ def main(path, prova):
             f"SELECT {variante_sql(chiave)}, i.id, {ore}, {q(origine)}, @fid, {q(testo(r.get('Note')))} FROM interventions i "
             f"WHERE i.nome = {q(interv)} ON DUPLICATE KEY UPDATE ore = VALUES(ore), origine = VALUES(origine), "
             "fonte_id = VALUES(fonte_id), note = VALUES(note);")
+        tieni('_tieni_ore', f"SELECT {variante_sql(chiave)}, i.id FROM interventions i WHERE i.nome = {q(interv)}")
         caricati['Ore'] += 1
 
     # ------------------------------------------------------------ Tariffe
@@ -595,6 +632,7 @@ def main(path, prova):
             "INSERT INTO labor_rates (regione_id, tipo_officina, tariffa_oraria_netta, origine, n_campioni, data_rilevazione, "
             f"valido_dal, fonte_id) SELECT @reg, {q(off)}, {valore}, {q(origine_t)}, {len(vals)}, {q(d)}, {q(oggi)}, @fid "
             "FROM DUAL WHERE @same = 0;")
+        tieni('_tieni_tariffe', f"SELECT @reg, {q(off)}")
         caricati['Tariffe (regione e officina)'] += 1
 
     # ------------------------------------------------------------ Ricarichi
@@ -613,6 +651,7 @@ def main(path, prova):
         sql.append(f"UPDATE markups SET valido_al = GREATEST(valido_dal, {q(oggi)}) WHERE id = @cur AND @same = 0;")
         sql.append("INSERT INTO markups (tipo_officina, tipo_fonte, fattore, origine, n_campioni, valido_dal, note) "
                    f"SELECT {q(off)}, {q(tp)}, {fatt}, {q(origine_r)}, 0, {q(oggi)}, {q(nota_r)} FROM DUAL WHERE @same = 0;")
+        tieni('_tieni_ricarichi', f"SELECT {q(off)}, {q(tp)}")
         caricati['Ricarichi'] += 1
 
     # ------------------------------------------------------------ Mercato (M8: valori pubblicati al posto delle fatture)
@@ -650,6 +689,80 @@ def main(path, prova):
             f"VALUES (@fid, {q(tdato)}, {q(off)}, {q(area)}, {var_sql}, {int_sql}, {vmin}, {vmax}, "
             f"{q(iva != 'no')}, {int(anno)}, {q(d)}, {q(testo(r.get('Note'))[:255] or None)});")
         caricati['Mercato'] += 1
+
+    # ------------------------------------------------------------ righe non più nell'Excel (F6)
+    # Il database riflette sempre l'Excel: quello che non c'è più si toglie. Prezzi, tariffe e ricarichi hanno uno storico:
+    # quelli correnti si chiudono (valido_al) invece di cancellarli. Le varianti con richieste degli utenti restano.
+    # Se un foglio manca o non ha nessuna riga valida la sua pulizia si salta: un file sbagliato non svuota il database.
+    passo = [0]
+
+    def rimuovi(cosa, istruzione):
+        passo[0] += 1
+        sql.append(istruzione.rstrip(';') + ';')
+        sql.append(f"INSERT INTO _rimossi VALUES ({passo[0]}, {q(cosa)}, ROW_COUNT());")
+
+    def foglio_ok(foglio, chiave_caricati=None):
+        if foglio not in wb.sheetnames:
+            avvisi.append(f'foglio {foglio} assente: le sue righe nel database non sono state controllate')
+            return False
+        if not caricati.get(chiave_caricati or foglio):
+            avvisi.append(f'foglio {foglio} senza righe valide: le sue righe nel database non sono state toccate')
+            return False
+        return True
+
+    chiuso = f"GREATEST(valido_dal, {q(oggi)})"
+    if foglio_ok('Composizione'):
+        rimuovi('composizione degli interventi (pezzi e quantità)',
+                "DELETE FROM intervention_components WHERE (variante_id, intervento_id, componente_id) NOT IN "
+                "(SELECT variante_id, intervento_id, componente_id FROM _tieni_composizione)")
+    if foglio_ok('Codici'):
+        rimuovi('codici per variante e qualità',
+                "DELETE FROM part_qualities WHERE (variante_id, componente_id, qualita) NOT IN "
+                "(SELECT variante_id, componente_id, qualita FROM _tieni_qualita)")
+        # un ricambio che nessuna auto usa più si toglie con i suoi prezzi (anche quelli vecchi) e i loro campioni
+        orfani = ("SELECT id FROM spare_parts s WHERE s.id NOT IN (SELECT id FROM _tieni_ricambi) "
+                  "AND NOT EXISTS (SELECT 1 FROM part_qualities pq WHERE pq.ricambio_id = s.id)")
+        sql.append(f"CREATE TEMPORARY TABLE _orfani AS {orfani};")
+        rimuovi('prezzi di ricambi non più usati (storico compreso)',
+                "DELETE FROM part_prices WHERE ricambio_id IN (SELECT id FROM _orfani)")
+        rimuovi('ricambi non più usati', "DELETE FROM spare_parts WHERE id IN (SELECT id FROM _orfani)")
+        sql.append("DROP TEMPORARY TABLE _orfani;")
+        rimuovi('prezzi correnti chiusi: ricambio ancora usato ma senza prezzo né stima',
+                f"UPDATE part_prices SET valido_al = {chiuso} WHERE valido_al IS NULL "
+                "AND ricambio_id NOT IN (SELECT ricambio_id FROM _tieni_prezzi)")
+    if foglio_ok('Riferimenti'):
+        rimuovi('prezzi di riferimento (base delle stime)',
+                "DELETE FROM reference_prices WHERE id NOT IN (SELECT id FROM _tieni_riferimenti)")
+    if foglio_ok('Ore'):
+        rimuovi('ore di lavoro', "DELETE FROM labor_hours WHERE (variante_id, intervento_id) NOT IN "
+                                 "(SELECT variante_id, intervento_id FROM _tieni_ore)")
+    if foglio_ok('Tariffe', 'Tariffe (regione e officina)'):
+        rimuovi('tariffe orarie correnti chiuse', f"UPDATE labor_rates SET valido_al = {chiuso} WHERE valido_al IS NULL "
+                                                  "AND (regione_id, tipo_officina) NOT IN (SELECT regione_id, tipo_officina FROM _tieni_tariffe)")
+    if foglio_ok('Ricarichi'):
+        rimuovi('ricarichi correnti chiusi', f"UPDATE markups SET valido_al = {chiuso} WHERE valido_al IS NULL "
+                                             "AND (tipo_officina, tipo_fonte) NOT IN (SELECT tipo_officina, tipo_fonte FROM _tieni_ricarichi)")
+    if foglio_ok('Varianti'):
+        # una variante tolta dall'Excel si cancella solo quando non ha più dati collegati;
+        # se ci sono richieste degli utenti resta (senza dati non dà stime) e il report lo dice
+        figli = ' OR '.join(f"EXISTS (SELECT 1 FROM {t} x WHERE x.variante_id = v.id)" for t in
+                            ('intervention_components', 'part_qualities', 'labor_hours', 'market_benchmarks', 'quote_requests'))
+        sql.append(f"CREATE TEMPORARY TABLE _varianti_via AS SELECT v.id, ({figli}) AS legata FROM variants v "
+                   "WHERE v.id NOT IN (SELECT id FROM _tieni_varianti);")
+        rimuovi('versioni di auto', "DELETE FROM variants WHERE id IN (SELECT id FROM _varianti_via WHERE legata = 0)")
+        passo[0] += 1
+        sql.append(f"INSERT INTO _rimossi SELECT {passo[0]}, 'versioni non più nell''Excel ma tenute (richieste degli utenti "
+                   "o dati collegati)', COUNT(*) FROM _varianti_via WHERE legata = 1;")
+        sql.append("DROP TEMPORARY TABLE _varianti_via;")
+        rimuovi('modelli senza più versioni', "DELETE FROM car_models WHERE id NOT IN (SELECT modello_id FROM variants)")
+        rimuovi('marche senza più modelli', "DELETE FROM brands WHERE id NOT IN (SELECT marca_id FROM car_models)")
+    rimuovi('fonti non più usate da nessun dato',
+            "DELETE FROM sources WHERE id NOT IN (SELECT fonte_id FROM price_samples) "
+            "AND id NOT IN (SELECT fonte_id FROM reference_prices) "
+            "AND id NOT IN (SELECT fonte_id FROM labor_hours WHERE fonte_id IS NOT NULL) "
+            "AND id NOT IN (SELECT fonte_id FROM labor_rates WHERE fonte_id IS NOT NULL) "
+            "AND id NOT IN (SELECT fonte_id FROM market_benchmarks)")
+    sql.append("SELECT cosa AS `tolto dal database (non più nell'Excel)`, righe FROM _rimossi ORDER BY n_ordine;")
 
     # ------------------------------------------------------------ esecuzione
     sql.append("SELECT 'variants' AS tabella, COUNT(*) AS righe FROM variants UNION ALL "
@@ -691,6 +804,8 @@ def main(path, prova):
     if tutti:
         lines += [f"  tutti i metodi: {statistics.median(tutti) * 100:.0f}% (mediana su {len(tutti)} prezzi reali)"]
     lines += [f"    {x}" for x in dettaglio_bt]
+    if avvisi:
+        lines += ["", "ATTENZIONE, pulizia non completa:"] + [f"  {a}" for a in avvisi]
     lines += ["", f"Righe scartate: {len(scarti)}"]
     lines += [f"  {f} riga {n}: {m}" for f, n, m in sorted(scarti)]
     lines += ["", "Database dopo l'import:" if not prova else "Database come sarebbe dopo l'import:", res.stdout.strip()]
