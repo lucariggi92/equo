@@ -13,11 +13,16 @@
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/00-demo.gif" width="300" alt="Demo sul telefono: Fiat Panda, tagliando completo, Lombardia, preventivo 250 euro; risultato Preventivo Equo, stima 242,84 euro, 7,16 euro in più">
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=%23ffffff" alt="React 19">
   <img src="https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=%23ffffff" alt="Laravel 13">
   <img src="https://img.shields.io/badge/PHP-8.5-777BB4?logo=php&logoColor=%23ffffff" alt="PHP 8.5">
   <img src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=%23ffffff" alt="MySQL 8.4">
   <img src="https://img.shields.io/badge/Test%20backend-73%2F73-38A169" alt="73 test su 73 verdi">
+  <img src="https://img.shields.io/badge/Test%20sito-12%2F12-38A169" alt="12 test del sito su 12 verdi">
   <img src="https://img.shields.io/badge/Stato-pilota%20completo%2C%20dati%20da%20affinare-ECC94B" alt="Stato: pilota completo, dati da affinare">
 </p>
 
@@ -154,6 +159,7 @@ Il sito è stato ridisegnato tenendo i colori della V1 e cambiando tutto il rest
 - **Intervento, ricambi e officina a schede** con il pallino di selezione; **importo** in un campo con la tastiera numerica del telefono e il selettore **IVA inclusa / esclusa** subito sotto.
 - **Riepilogo** prima della verifica, poi una rotellina di almeno 3 secondi e il **risultato**: verdetto, stima equa e scarto in euro in grande, spaccato dei costi, dettaglio voce per voce e messaggio da copiare.
 - **Versione chiara e scura** (segue il telefono, con un interruttore), **responsive** su telefono, tablet e computer (home a tutto schermo con footer), e un controllo automatico di qualità grafica e accessibilità ([Hallmark](https://github.com/nutlope/hallmark)) a ogni modifica: colori da un'unica tavolozza, contrasti, bordo visibile per chi usa la tastiera, rispetto di chi preferisce meno animazioni.
+- **12 test nel browser** (`npm run test:browser`): sei percorsi completi provati su computer e su un telefono piccolo — tagliando della Panda fino al verdetto, dati insufficienti, gesto indietro, tema chiaro/scuro, pulsanti sempre nello schermo, API che non risponde.
 
 Gli interventi impossibili per una versione non compaiono (es. la frizione su una Yaris ibrida con cambio automatico).
 
