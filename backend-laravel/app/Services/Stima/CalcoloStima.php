@@ -33,8 +33,9 @@ final class CalcoloStima
     /** Interventi che senza olio motore non sono completi. */
     public const INTERVENTI_CON_OLIO = ['Tagliando completo', 'Cambio olio e filtro'];
 
-    public function calcola(int $varianteId, int $interventoId, string $qualita, int $regioneId, string $officina, ?string $preventivo = null): Stima
+    public function calcola(int $varianteId, int $interventoId, string $qualita, int $regioneId, string $officina, ?string $preventivo = null, ?Sostituzioni $sostituzioni = null): Stima
     {
+        $sostituzioni ??= new Sostituzioni;
         if (! in_array($qualita, self::QUALITA, true)) {
             throw new InvalidArgumentException("Qualità non valida: {$qualita}");
         }
@@ -47,8 +48,8 @@ final class CalcoloStima
         $iva = Decimale::diviso($impostazioni['iva_pct'], '100', 2);      // 22.00 / 100 = 0.220000
         $oreMinime = $impostazioni['ore_minime'];
 
-        $righe = [...$this->righeRicambi($varianteId, $interventoId, $qualita, $officina)];
-        $manodopera = $this->rigaManodopera($varianteId, $interventoId, $regioneId, $officina, $oreMinime);
+        $righe = [...$this->righeRicambi($varianteId, $interventoId, $qualita, $officina, $sostituzioni)];
+        $manodopera = $this->rigaManodopera($varianteId, $interventoId, $regioneId, $officina, $oreMinime, $sostituzioni);
         if ($manodopera !== null) {
             $righe[] = $manodopera;
         }
@@ -117,7 +118,7 @@ final class CalcoloStima
     }
 
     /** @return iterable<RigaStima> */
-    private function righeRicambi(int $varianteId, int $interventoId, string $qualita, string $officina): iterable
+    private function righeRicambi(int $varianteId, int $interventoId, string $qualita, string $officina, Sostituzioni $sostituzioni): iterable
     {
         $composizione = InterventionComponent::with('componente')
             ->where('variante_id', $varianteId)
@@ -130,13 +131,17 @@ final class CalcoloStima
                 ->where('qualita', $qualita)
                 ->first()?->ricambio;
             $prezzo = $ricambio?->prezzoCorrente;
-            $ricarico = $prezzo === null ? null : Markup::correnti()
+            $sostituto = $ricambio === null ? null : $sostituzioni->prezzoRicambio($ricambio->id);
+            $tipoFonte = $prezzo?->tipo_fonte ?? ($sostituto === null ? null : 'media');
+            $ricarico = $tipoFonte === null ? null : ($sostituzioni->ricarico($officina, $tipoFonte) ?? Markup::correnti()
                 ->where('tipo_officina', $officina)
-                ->where('tipo_fonte', $prezzo->tipo_fonte)
-                ->value('fattore');
+                ->where('tipo_fonte', $tipoFonte)
+                ->value('fattore'));
 
             $q = $voce->quantita;
-            $p = $prezzo?->prezzo_netto;
+            $p = $sostituto ?? $prezzo?->prezzo_netto;
+            $pMin = $sostituto ?? $prezzo?->prezzo_min ?? $p;
+            $pMax = $sostituto ?? $prezzo?->prezzo_max ?? $p;
             $r4 = fn (string $x) => Decimale::arrotonda($x, 4);
             $conRicarico = $p !== null && $ricarico !== null;
             $uno = $conRicarico ? Decimale::somma('1', $ricarico) : null;
@@ -149,36 +154,43 @@ final class CalcoloStima
                 codice: $ricambio?->codice,
                 generico: $ricambio?->generico,
                 prezzoNetto: $p,
-                tipoFonte: $prezzo?->tipo_fonte,
-                metodo: $prezzo?->metodo,
-                daAvvalorare: $prezzo?->da_avvalorare,
+                tipoFonte: $tipoFonte,
+                metodo: $sostituto === null ? $prezzo?->metodo : 'rilevato',
+                daAvvalorare: $sostituto === null ? $prezzo?->da_avvalorare : false,
                 ricarico: $ricarico,
                 ricambioNetto: $p === null ? null : $r4(Decimale::per($q, $p)),
                 ricaricoNetto: $conRicarico ? $r4(Decimale::per($q, $p, $ricarico)) : null,
                 totaleNetto: $conRicarico ? $r4(Decimale::per($q, $p, $uno)) : null,
-                totaleMin: $conRicarico ? $r4(Decimale::per($q, $prezzo->prezzo_min ?? $p, $uno)) : null,
-                totaleMax: $conRicarico ? $r4(Decimale::per($q, $prezzo->prezzo_max ?? $p, $uno)) : null,
+                totaleMin: $conRicarico ? $r4(Decimale::per($q, $pMin, $uno)) : null,
+                totaleMax: $conRicarico ? $r4(Decimale::per($q, $pMax, $uno)) : null,
             );
         }
     }
 
-    private function rigaManodopera(int $varianteId, int $interventoId, int $regioneId, string $officina, string $oreMinime): ?RigaStima
+    private function rigaManodopera(int $varianteId, int $interventoId, int $regioneId, string $officina, string $oreMinime, Sostituzioni $sostituzioni): ?RigaStima
     {
         $ore = LaborHour::where('variante_id', $varianteId)->where('intervento_id', $interventoId)->first();
         $tariffa = LaborRate::correnti()->where('regione_id', $regioneId)->where('tipo_officina', $officina)->first();
-        if ($ore === null || $tariffa === null) {
+        $oreNuove = $sostituzioni->ore($varianteId, $interventoId);
+        $tariffaNuova = $sostituzioni->tariffa($regioneId, $officina);
+        $valoreOre = $oreNuove ?? $ore?->ore;
+        $valoreTariffa = $tariffaNuova ?? $tariffa?->tariffa_oraria_netta;
+        if ($valoreOre === null || $valoreTariffa === null) {
             return null;
         }
+        // un valore sostituito conta come rilevato: serve solo a vedere l'effetto di valori nuovi
+        $origineOre = $oreNuove === null ? $ore->origine : 'reale';
+        $origineTariffa = $tariffaNuova === null ? $tariffa->origine : 'reale';
 
-        $oreFatturate = Decimale::max($ore->ore, $oreMinime);
-        $totale = Decimale::arrotonda(Decimale::per($oreFatturate, $tariffa->tariffa_oraria_netta), 4);
+        $oreFatturate = Decimale::max($valoreOre, $oreMinime);
+        $totale = Decimale::arrotonda(Decimale::per($oreFatturate, $valoreTariffa), 4);
 
         return new RigaStima(
             tipo: 'manodopera',
-            voce: "Manodopera ({$ore->origine}, tariffa {$tariffa->origine})",
+            voce: "Manodopera ({$origineOre}, tariffa {$origineTariffa})",
             quantita: Decimale::arrotonda($oreFatturate, 2),
-            prezzoNetto: $tariffa->tariffa_oraria_netta,
-            metodo: $ore->origine === 'reale' && $tariffa->origine === 'reale' ? 'rilevato' : 'assunzione',
+            prezzoNetto: $valoreTariffa,
+            metodo: $origineOre === 'reale' && $origineTariffa === 'reale' ? 'rilevato' : 'assunzione',
             totaleNetto: $totale,
             totaleMin: $totale,
             totaleMax: $totale,

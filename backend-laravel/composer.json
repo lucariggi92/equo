@@ -13,7 +13,8 @@
         "ext-bcmath": "*",
         "filament/filament": "^5.11",
         "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "openspout/openspout": "^4.33"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
