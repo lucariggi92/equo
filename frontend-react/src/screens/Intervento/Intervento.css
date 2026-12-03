@@ -49,3 +49,8 @@
 .interventi-aiuto-titolo { font-size: var(--text-md); font-weight: 700; letter-spacing: 0; line-height: 1.3; max-width: none; color: var(--color-ink); }
 .interventi-aiuto-testo { margin: var(--space-3xs) 0 0; font-size: var(--text-sm); line-height: 1.4; color: var(--color-ink-2); }
 .interventi-aiuto .note-input { min-height: 72px; }
+
+/* sotto la ricerca, sempre visibile: quanti lavori sono scelti e l'avviso se uno è stato tolto */
+.interventi-scelti { margin: 0; font-size: var(--text-sm); line-height: 1.4; color: var(--color-ink-2); }
+.interventi-scelti strong { color: var(--color-accent-text); }
+.interventi-tolti { display: block; margin-top: var(--space-3xs); color: var(--color-ink); }

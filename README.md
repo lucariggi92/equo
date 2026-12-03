@@ -21,8 +21,8 @@
   <img src="https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=%23ffffff" alt="Laravel 13">
   <img src="https://img.shields.io/badge/PHP-8.5-777BB4?logo=php&logoColor=%23ffffff" alt="PHP 8.5">
   <img src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=%23ffffff" alt="MySQL 8.4">
-  <img src="https://img.shields.io/badge/Test%20backend-73%2F73-38A169" alt="73 test su 73 verdi">
-  <img src="https://img.shields.io/badge/Test%20sito-12%2F12-38A169" alt="12 test del sito su 12 verdi">
+  <img src="https://img.shields.io/badge/Test%20backend-103%2F103-38A169" alt="103 test su 103 verdi">
+  <img src="https://img.shields.io/badge/Test%20sito-24%2F24-38A169" alt="24 test del sito su 24 verdi">
   <img src="https://img.shields.io/badge/Stato-pilota%20completo%2C%20dati%20da%20affinare-ECC94B" alt="Stato: pilota completo, dati da affinare">
 </p>
 
@@ -142,11 +142,11 @@ flowchart LR
 ### Fase 2 — Backend (Laravel 13, PHP 8.5)
 
 - **API per il sito**: 4 rotte (`/api/opzioni`, `/api/varianti`, `/api/verifica`, `/api/salute`), dati controllati campo per campo, errori in italiano, limiti di traffico (120 letture e 20 verifiche al minuto).
-- **Calcolo della stima rifatto in PHP** con aritmetica decimale esatta: confrontato con la procedura MySQL su **14.202 casi, identico al centesimo**, verdetti compresi.
+- **Calcolo della stima rifatto in PHP** con aritmetica decimale esatta: confrontato con la procedura MySQL su **15.552 casi, identico al centesimo**, verdetti compresi.
 - **Sicurezza in 6 strati contro la manomissione dei dati**: nessuna rotta di modifica, controlli sui dati, modelli in sola lettura, **tre utenti MySQL separati** (l'API può solo leggere e aggiungere richieste anonime: MySQL rifiuta ogni modifica anche se il codice fosse compromesso), storico e vincoli, registro delle azioni non modificabile e backup.
 - **Area riservata `/gestione`** (Filament): import dei dati in due passi (prova, poi conferma con backup automatico), impostazioni, accensione dei modelli e degli interventi, backup notturno, registro di accessi e azioni.
 - **Controllo OWASP Top 10 (2025)**: 8 voci coperte, 2 parziali e dichiarate (verifica in due passaggi pronta ma spenta, avvisi automatici da fare). Nessuna password è mai finita su GitHub.
-- **73 test automatici**, tutti verdi, provati anche su un'installazione da zero.
+- **103 test automatici**, tutti verdi.
 
 ### Fase 3 — Sito (React 19, Vite)
 
@@ -157,9 +157,10 @@ Il sito è stato ridisegnato tenendo i colori della V1 e cambiando tutto il rest
 - **Modello a schede con la foto** dell'auto, perché molti riconoscono la propria auto a vista ma non ne sanno il nome; le sigle di progetto ("Panda (319)") restano solo nel messaggio per il meccanico.
 - **Versioni che cambiano solo per il periodo** (per esempio la Fiat 500 prima e dopo il restyling del 2015) sono una sola scheda: la versione giusta la sceglie l'anno di immatricolazione, e solo se l'anno non basta compare una domanda con la foto del dettaglio che le distingue (i fanali posteriori).
 - **Intervento, ricambi e officina a schede** con il pallino di selezione; **importo** in un campo con la tastiera numerica del telefono e il selettore **IVA inclusa / esclusa** subito sotto.
+- **Fino a 3 lavori nello stesso preventivo**: la stima di ognuno e un solo verdetto sul totale. I lavori già compresi in un altro sono spenti, con il motivo.
 - **Riepilogo** prima della verifica, poi una rotellina di almeno 3 secondi e il **risultato**: verdetto, stima equa e scarto in euro in grande, spaccato dei costi, dettaglio voce per voce e messaggio da copiare.
 - **Versione chiara e scura** (segue il telefono, con un interruttore), **responsive** su telefono, tablet e computer (home a tutto schermo con footer), e un controllo automatico di qualità grafica e accessibilità ([Hallmark](https://github.com/nutlope/hallmark)) a ogni modifica: colori da un'unica tavolozza, contrasti, bordo visibile per chi usa la tastiera, rispetto di chi preferisce meno animazioni.
-- **12 test nel browser** (`npm run test:browser`): sei percorsi completi provati su computer e su un telefono piccolo — tagliando della Panda fino al verdetto, dati insufficienti, gesto indietro, tema chiaro/scuro, pulsanti sempre nello schermo, API che non risponde.
+- **24 test nel browser** (`npm run test:browser`): dodici percorsi provati su computer e su un telefono piccolo — tagliando della Panda fino al verdetto, dati insufficienti, gesto indietro, tema chiaro/scuro, pulsanti sempre nello schermo, API che non risponde, preventivi con più lavori.
 
 Gli interventi impossibili per una versione non compaiono (es. la frizione su una Yaris ibrida con cambio automatico).
 
@@ -253,7 +254,7 @@ Requisiti: Windows · MySQL 8.4 · PHP 8.4 o più recente (sviluppato con 8.5) c
 
 Il database usa tre utenti con permessi separati, quindi due passi si fanno come amministratore di MySQL. Le password si generano a caso e restano solo in file locali esclusi da git. I **dati del catalogo** (auto, ricambi, prezzi con le loro fonti, ore, tariffe) sono nel repository, in `database-mysql/seed/03_catalogo.sql`: dopo l'installazione il sito funziona subito con i 10 modelli del pilota.
 
-La guida completa, passo per passo, è in [`database-mysql/README.md` → Installazione da zero](database-mysql/README.md#installazione-da-zero): provata da zero su un MySQL vuoto, finisce con i 73 test verdi. In sintesi:
+La guida completa, passo per passo, è in [`database-mysql/README.md` → Installazione da zero](database-mysql/README.md#installazione-da-zero): provata da zero su un MySQL vuoto, finisce con i test verdi. In sintesi:
 
 1. genera password e configurazione (`database-mysql/setup/genera_utenti.py`);
 2. crea i database e l'utente della struttura, come root;

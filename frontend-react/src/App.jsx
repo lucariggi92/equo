@@ -16,6 +16,7 @@ import Report from './screens/Report/Report.jsx';
 import Riepilogo from './screens/Riepilogo/Riepilogo.jsx';
 import { opzioni as caricaOpzioni, verifica } from './api/client.js';
 import { anniDiProduzione } from './lib/format.js';
+import { validiPer } from './lib/lavori.js';
 import { anniDelGruppo, versioniPerAnno } from './lib/versioni.js';
 import './App.css';
 
@@ -48,7 +49,7 @@ export default function App() {
   const [gruppo, setGruppo] = useState(null); // la scheda scelta: un modello con una o più versioni (restyling)
   const [auto, setAuto] = useState(null); // la versione esatta: { marca, modello, variante }
   const [anno, setAnno] = useState(''); // facoltativo
-  const [intervento, setIntervento] = useState(null);
+  const [lavori, setLavori] = useState([]); // da 1 a 3 interventi dall'elenco (N1)
   const [altro, setAltro] = useState(''); // intervento descritto a parole, se non è in elenco
   const [qualita, setQualita] = useState(null);
   const [officina, setOfficina] = useState(null);
@@ -130,12 +131,12 @@ export default function App() {
     }
   }
 
-  // cambiando versione, un intervento non previsto per la nuova versione si toglie
+  // cambiando versione, i lavori non previsti (o già compresi in un altro) per la nuova versione si tolgono
   function scegliAuto(a) {
     setAuto(a);
     // un anno scelto per un'altra versione, se questa non era in produzione quell'anno, si toglie
     if (a && anno && !anniDiProduzione(a.variante).includes(anno)) setAnno('');
-    if (a && intervento && (a.variante.interventi_non_previsti || []).includes(intervento.id)) setIntervento(null);
+    if (a) setLavori((scelti) => validiPer(a.variante, scelti));
   }
 
   async function goVerify() {
@@ -147,8 +148,10 @@ export default function App() {
         verifica({
           variante_id: auto?.variante?.id,
           anno_immatricolazione: anno.length === 4 ? Number(anno) : null,
-          intervento_id: intervento?.id ?? null,
-          altro_intervento: intervento ? null : altro.trim(),
+          // un lavoro: come sempre; più lavori: l'elenco; nessuno: l'intervento descritto a parole
+          ...(lavori.length > 1
+            ? { intervento_ids: lavori.map((l) => l.id) }
+            : { intervento_id: lavori[0]?.id ?? null, altro_intervento: lavori.length ? null : altro.trim() }),
           qualita,
           regione_id: regione?.id,
           tipo_officina: officina,
@@ -184,7 +187,7 @@ export default function App() {
     setGruppo(null);
     setAuto(null);
     setAnno('');
-    setIntervento(null);
+    setLavori([]);
     setAltro('');
     setQualita(null);
     setOfficina(null);
@@ -223,9 +226,10 @@ export default function App() {
             errore={erroreOpzioni}
             onRiprova={riprovaOpzioni}
             nonPrevisti={nonPrevisti}
-            value={intervento}
+            variante={auto?.variante}
+            lavori={lavori}
             altro={altro}
-            onSelect={setIntervento}
+            onLavori={setLavori}
             onAltro={setAltro}
             onNext={vai(QUALITA)}
             onBack={indietro}
@@ -259,7 +263,7 @@ export default function App() {
             regione={regione}
             auto={auto}
             anno={anno}
-            intervento={intervento}
+            lavori={lavori}
             altro={altro}
             qualita={qualita}
             officina={officina}
@@ -273,7 +277,7 @@ export default function App() {
         )}
         {step === ATTESA && <Loading onCancel={annullaVerifica} />}
         {step === REPORT && result && (
-          <Report auto={auto} intervento={intervento} result={result} prezziAl={opzioni?.prezzi_ricambi_al} onReset={reset} />
+          <Report auto={auto} lavori={lavori} result={result} prezziAl={opzioni?.prezzi_ricambi_al} onReset={reset} />
         )}
       </main>
       <Footer prezziAl={opzioni?.prezzi_ricambi_al} />

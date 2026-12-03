@@ -4,6 +4,7 @@ import Card from '../../components/Card/Card.jsx';
 import Badge from '../../components/Badge/Badge.jsx';
 import MessageBox from '../../components/MessageBox/MessageBox.jsx';
 import { euro, percentuale, numero, nomeAuto, copyText } from '../../lib/format.js';
+import { elencoNomi } from '../../lib/lavori.js';
 import { messaggioMeccanico } from '../../api/verifica.js';
 import '../Welcome/Welcome.css';
 import './Report.css';
@@ -33,7 +34,7 @@ function Voce({ nome, valore, nota, totale, mancante }) {
 }
 const Voci = ({ children }) => <dl className="voci">{children}</dl>;
 
-export default function Report({ auto, intervento, result, onReset }) {
+export default function Report({ auto, lavori, result, onReset }) {
   const [copied, setCopied] = useState(false);
   const [dettaglioAperto, setDettaglioAperto] = useState(false);
 
@@ -56,9 +57,15 @@ export default function Report({ auto, intervento, result, onReset }) {
   const preventivo = result.preventivo_iva_inclusa;
   const differenza = Number(preventivo) - Number(r.stima_iva_inclusa);
   const ricambi = dettaglio.filter((d) => d.tipo === 'ricambio');
-  const manodopera = dettaglio.find((d) => d.tipo === 'manodopera');
+  const manodopera = dettaglio.filter((d) => d.tipo === 'manodopera');
+  const ore = Math.round(manodopera.reduce((tot, d) => tot + Number(d.quantita), 0) * 100) / 100;
+  // più lavori (N1): la stima di ognuno arriva dall'API; con un lavoro solo il risultato è quello di sempre
+  const perLavoro = result.lavori || [];
+  const minimo = dettaglio.find((d) => d.voce === "Minimo dell'officina");
+  const valoreMinimo = minimo && Number(r.stima_iva_inclusa) - perLavoro.reduce((tot, l) => tot + Number(l.riepilogo.stima_iva_inclusa || 0), 0);
+  const nomi = perLavoro.length ? perLavoro.map((l) => l.nome) : lavori.map((l) => l.nome);
   const msg = r.completo
-    ? messaggioMeccanico({ auto: nomeAuto(auto), intervento: intervento?.nome, prezzo: euro(preventivo), stima: euro(r.stima_iva_inclusa) })
+    ? messaggioMeccanico({ auto: nomeAuto(auto), intervento: elencoNomi(nomi), prezzo: euro(preventivo), stima: euro(r.stima_iva_inclusa) })
     : null;
 
   return (
@@ -92,10 +99,29 @@ export default function Report({ auto, intervento, result, onReset }) {
       {!r.completo && (
         <Card title="Cosa manca">
           <p className="muted">
-            Non abbiamo ancora tutti i prezzi per questo intervento su questa versione, quindi non diamo un verdetto.
+            Non abbiamo ancora tutti {perLavoro.length ? 'i dati per questi lavori' : 'i prezzi per questo intervento'} su questa versione, quindi non diamo un verdetto.
             {r.mancanti.length > 0 && ` Mancano: ${r.mancanti.join(', ')}.`}
-            {!r.manodopera_presente && ' Manca il tempo di manodopera.'}
+            {!perLavoro.length && !r.manodopera_presente && ' Manca il tempo di manodopera.'}
           </p>
+        </Card>
+      )}
+
+      {perLavoro.length > 0 && (
+        <Card title="Stima per lavoro">
+          <Voci>
+            {perLavoro.map((l) => (
+              <Voce
+                key={l.intervento_id}
+                nome={l.nome}
+                valore={l.riepilogo.stima_iva_inclusa === null ? 'dati mancanti' : euro(l.riepilogo.stima_iva_inclusa)}
+                mancante={!l.riepilogo.completo}
+                nota={l.riepilogo.completo ? null : 'stima parziale: mancano dei dati'}
+              />
+            ))}
+            {minimo && <Voce nome="Minimo dell'officina" valore={euro(valoreMinimo)} nota="per arrivare al tempo minimo, una volta sola" />}
+            <Voce totale nome={r.completo ? 'Totale, IVA inclusa' : 'Totale parziale, IVA inclusa'} valore={euro(r.stima_iva_inclusa)} />
+          </Voci>
+          <p className="voci-nota">Le ore dei lavori sono sommate. Facendoli insieme l'officina potrebbe impiegare meno tempo.</p>
         </Card>
       )}
 
@@ -119,8 +145,8 @@ export default function Report({ auto, intervento, result, onReset }) {
             <Voci>
               <Voce nome="Ricambi" valore={euro(r.ricambi_netto)} />
               <Voce nome="Ricarico dell'officina sui ricambi" valore={euro(r.ricarico_netto)} />
-              {manodopera && (
-                <Voce nome="Manodopera" valore={`${numero(manodopera.quantita)} ore`} nota={`a ${euro(manodopera.prezzo_unitario_netto)}/ora`} />
+              {manodopera.length > 0 && (
+                <Voce nome="Manodopera" valore={`${numero(ore)} ore`} nota={`a ${euro(manodopera[0].prezzo_unitario_netto)}/ora`} />
               )}
               {r.completo && <Voce nome="Forbice della stima" valore={`${euro(r.stima_da)} – ${euro(r.stima_a)}`} />}
               <Voce

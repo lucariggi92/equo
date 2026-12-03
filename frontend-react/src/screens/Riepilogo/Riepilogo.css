@@ -9,3 +9,5 @@
 .riepilogo-voci .voce { padding: var(--space-xs) 0; grid-template-columns: auto minmax(0, 1fr); }
 .riepilogo-voci .voce-nome { font-size: var(--text-sm); color: var(--color-muted); }
 .riepilogo-voci .voce:first-child { padding-top: 0; }
+/* più lavori: uno per riga */
+.riepilogo-lavoro { display: block; }

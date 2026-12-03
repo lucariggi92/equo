@@ -68,3 +68,10 @@
 .row-scheda.row-selected .row-radio { border-color: var(--color-accent); box-shadow: inset 0 0 0 4px var(--color-paper-2), inset 0 0 0 10px var(--color-accent); }
 .row-scheda.row-selected .row-arrow { width: auto; height: auto; background: none; color: var(--color-accent-text); }
 .row-scheda.row-selected .row-sub { color: var(--color-ink-2); }
+
+/* scelta multipla: quadratino al posto del pallino */
+.row-multipla .row-radio { border-radius: 6px; }
+/* voce che non si può scegliere: bordo tratteggiato e testo attenuato, sempre leggibile */
+.row-spenta, .row-spenta:hover, .row-spenta:active { cursor: not-allowed; background: transparent; border-style: dashed; }
+.row-spenta .row-label { color: var(--color-muted); font-weight: 600; }
+.row-spenta .row-radio { border-style: dashed; }

@@ -8,7 +8,7 @@ import './Riepilogo.css';
 
 // Pagina a parte, dopo l'ultima domanda: tutte le risposte da controllare, poi si avvia la verifica.
 // Per cambiare una risposta si torna indietro con la freccia o col gesto del telefono.
-export default function Riepilogo({ regione, auto, anno, intervento, altro, qualita, officina, prezzo, ivaInclusa, opzioni, errore, onNext, onBack }) {
+export default function Riepilogo({ regione, auto, anno, lavori, altro, qualita, officina, prezzo, ivaInclusa, opzioni, errore, onNext, onBack }) {
   const importo = prezzo === '' ? 0 : Number(String(prezzo).replace(',', '.'));
   const nomeQualita = opzioni?.qualita?.find((q) => q.valore === qualita)?.etichetta;
   const nomeOfficina = opzioni?.tipi_officina?.find((o) => o.valore === officina)?.etichetta;
@@ -16,7 +16,9 @@ export default function Riepilogo({ regione, auto, anno, intervento, altro, qual
     ['Regione', regione?.nome],
     ['Auto', `${nomeVisibile(auto)} ${motoreBase(auto?.variante)}`.trim()],
     ['Anno', anno || 'non indicato'],
-    ['Intervento', intervento?.nome || altro],
+    [lavori.length > 1 ? 'Lavori' : 'Intervento', lavori.length > 1
+      ? lavori.map((l) => <span key={l.id} className="riepilogo-lavoro">{l.nome}</span>)
+      : lavori[0]?.nome || altro],
     ['Ricambi', nomeQualita],
     ['Officina', nomeOfficina],
     ['IVA', ivaInclusa ? 'inclusa nel preventivo' : 'esclusa dal preventivo'],
