@@ -159,6 +159,27 @@ class GestioneTest extends TestCase
         }
     }
 
+    public function test_le_richieste_elencano_tutti_i_lavori(): void
+    {
+        $db = DB::connection('import');
+        $id = $db->table('quote_requests')->insertGetId([
+            'variante_id' => DB::table('variants')->value('id'), 'intervento_id' => null, 'numero_interventi' => 2,
+            'qualita' => 'equivalente', 'regione_id' => DB::table('regions')->value('id'), 'tipo_officina' => 'generica',
+            'importo_preventivo' => 500, 'iva_inclusa' => true,
+        ]);
+        foreach (['Tagliando completo', 'Freni anteriori'] as $nome) {
+            $db->table('quote_request_interventions')->insert([
+                'richiesta_id' => $id, 'intervento_id' => DB::table('interventions')->where('nome', $nome)->value('id')]);
+        }
+        try {
+            $this->actingAs($this->utente());
+            $this->get('/gestione/richieste')->assertOk()->assertSee('Tagliando completo + Freni anteriori');
+        } finally {
+            $db->table('quote_request_interventions')->where('richiesta_id', $id)->delete();
+            $db->table('quote_requests')->where('id', $id)->delete();
+        }
+    }
+
     public function test_area_chiusa_agli_indirizzi_non_ammessi(): void
     {
         config(['equo.gestione_indirizzi_ammessi' => ['10.1.2.3']]);

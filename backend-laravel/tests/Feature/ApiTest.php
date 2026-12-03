@@ -28,6 +28,7 @@ class ApiTest extends TestCase
     protected function tearDown(): void
     {
         // le richieste salvate dai test si tolgono (solo nel database di prova)
+        DB::connection('import')->table('quote_request_interventions')->delete();
         DB::connection('import')->table('quote_requests')->delete();
         parent::tearDown();
     }
@@ -211,6 +212,115 @@ class ApiTest extends TestCase
         $this->postJson('/api/verifica', $this->verificaPanda(['stima_calcolata' => 1, 'esito' => 'anomalo', 'id' => 5]))
             ->assertOk()->assertJsonPath('verdetto.esito', 'equo');
         $this->assertSame('equo', DB::connection('import')->table('quote_requests')->value('esito'));
+    }
+
+    // ---------------------------------------------------------------- /api/verifica con più lavori (N1)
+
+    private function lavoro(string $nome): int
+    {
+        return Intervention::where('nome', $nome)->value('id');
+    }
+
+    /** @return array<string, mixed> */
+    private function verificaLavori(array $nomi, array $cambia = []): array
+    {
+        $dati = $this->verificaPanda(array_merge(['intervento_ids' => array_map($this->lavoro(...), $nomi)], $cambia));
+        if (! array_key_exists('intervento_id', $cambia)) {
+            unset($dati['intervento_id']);
+        }
+
+        return $dati;
+    }
+
+    public function test_due_lavori_un_solo_verdetto_e_una_stima_per_lavoro(): void
+    {
+        $r = $this->postJson('/api/verifica', $this->verificaLavori(['Tagliando completo', 'Freni anteriori'], ['importo_preventivo' => 500]))
+            ->assertOk()->assertJsonCount(2, 'lavori')
+            ->assertJsonPath('lavori.0.nome', 'Tagliando completo')
+            ->assertJsonPath('lavori.0.riepilogo.stima_iva_inclusa', '242.84')
+            ->assertJsonPath('lavori.1.nome', 'Freni anteriori')
+            ->assertJsonPath('riepilogo.completo', true);
+        $this->assertContains($r->json('verdetto.esito'), ['equo', 'sopra_media', 'anomalo']);
+
+        $richiesta = DB::connection('import')->table('quote_requests')->first();
+        $this->assertNull($richiesta->intervento_id);
+        $this->assertSame([2, $r->json('riepilogo.stima_iva_inclusa')], [$richiesta->numero_interventi, $richiesta->stima_calcolata]);
+        $this->assertEqualsCanonicalizing([$this->lavoro('Tagliando completo'), $this->lavoro('Freni anteriori')],
+            DB::connection('import')->table('quote_request_interventions')->where('richiesta_id', $richiesta->id)->pluck('intervento_id')->all());
+    }
+
+    public function test_un_lavoro_solo_nell_elenco_e_uguale_a_prima(): void
+    {
+        $prima = $this->postJson('/api/verifica', $this->verificaPanda())->assertOk()->json();
+        $dopo = $this->postJson('/api/verifica', $this->verificaLavori(['Tagliando completo']))->assertOk()->json();
+
+        $this->assertSame($prima, $dopo);
+        $this->assertSame([[1, 1], [1, 1]], DB::connection('import')->table('quote_requests')->get()
+            ->map(fn ($r) => [$r->numero_interventi, $r->intervento_id])->all());
+        $this->assertSame(0, DB::connection('import')->table('quote_request_interventions')->count());
+    }
+
+    public function test_lavori_rifiutati_e_niente_salvato(): void
+    {
+        $tagliando = $this->lavoro('Tagliando completo');
+        $casi = [
+            'quattro lavori' => $this->verificaLavori(['Tagliando completo', 'Freni anteriori', 'Batteria', 'Frizione']),
+            'doppione' => $this->verificaLavori(['Batteria', 'Batteria']),
+            'elenco vuoto' => $this->verificaLavori([], ['intervento_ids' => []]),
+            'non un elenco' => $this->verificaLavori([], ['intervento_ids' => 'tutti']),
+            'chiavi a mano' => $this->verificaLavori([], ['intervento_ids' => ['a' => $tagliando]]),
+            'intervento inesistente' => $this->verificaLavori([], ['intervento_ids' => [$tagliando, 250]]),
+            'anche intervento_id' => $this->verificaLavori(['Batteria'], ['intervento_id' => $tagliando]),
+            'anche altro intervento' => $this->verificaLavori(['Batteria'], ['altro_intervento' => 'Ammortizzatori']),
+            'un lavoro e altro' => $this->verificaPanda(['altro_intervento' => 'Ammortizzatori']),
+            'non previsto' => $this->verificaLavori(['Batteria', 'Frizione'], ['variante_id' => $this->id('Yaris III (XP13)')]),
+        ];
+        foreach ($casi as $nome => $dati) {
+            $this->assertSame(422, $this->postJson('/api/verifica', $dati)->status(), $nome);
+        }
+        $this->assertSame(0, $this->richiesteSalvate());
+    }
+
+    public function test_lavori_gia_compresi_rifiutati_in_ogni_ordine(): void
+    {
+        $coppie = [
+            ['Filtro aria', 'Tagliando completo'], ['Filtro abitacolo', 'Tagliando completo'], ['Cambio olio e filtro', 'Tagliando completo'],
+            ['Pastiglie freno anteriori', 'Freni anteriori'], ['Pompa acqua', 'Cinghia distribuzione'],
+        ];
+        foreach ($coppie as [$piccolo, $grande]) {
+            foreach ([[$piccolo, $grande], [$grande, $piccolo]] as $ordine) {
+                $this->postJson('/api/verifica', $this->verificaLavori($ordine))->assertStatus(422)
+                    ->assertJsonPath('errors.intervento_ids.0', "{$piccolo}: già compreso in {$grande}.");
+            }
+        }
+        $this->assertSame(0, $this->richiesteSalvate());
+    }
+
+    public function test_le_versioni_dicono_quali_lavori_sono_compresi(): void
+    {
+        $modello = CarModel::where('nome', 'Panda (319)')->value('id');
+        $compresi = collect($this->getJson("/api/varianti?modello_id={$modello}")->json('varianti.0.lavori_compresi'))
+            ->mapWithKeys(fn ($c) => [$c['intervento_id'] => $c['compreso_in']])->all();
+
+        $this->assertSame([
+            $this->lavoro('Pastiglie freno anteriori') => [$this->lavoro('Freni anteriori')],
+            $this->lavoro('Filtro abitacolo') => [$this->lavoro('Tagliando completo')],
+            $this->lavoro('Filtro aria') => [$this->lavoro('Tagliando completo')],
+            $this->lavoro('Cambio olio e filtro') => [$this->lavoro('Tagliando completo')],
+            $this->lavoro('Pompa acqua') => [$this->lavoro('Cinghia distribuzione')],
+        ], $compresi);
+    }
+
+    public function test_se_il_salvataggio_dei_lavori_fallisce_non_resta_la_richiesta(): void
+    {
+        DB::connection('mysql')->beforeExecuting(function (string $sql) {
+            if (str_contains($sql, 'quote_request_interventions')) {
+                throw new \RuntimeException('guasto di prova');
+            }
+        });
+
+        $this->postJson('/api/verifica', $this->verificaLavori(['Tagliando completo', 'Freni anteriori']))->assertStatus(500);
+        $this->assertSame(0, $this->richiesteSalvate());
     }
 
     // ---------------------------------------------------------------- /api/salute e metodi

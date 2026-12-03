@@ -41,6 +41,13 @@ Sessioni e cache restano per ora su file (`SESSION_DRIVER=file`, `CACHE_STORE=fi
 - **Verifica:** `C:\php85\php.exe artisan equo:confronta-stime` confronta PHP e MySQL campo per campo e riga per riga su ogni versione × intervento × qualità × tipo di officina × regione (una per area; `--tutte-le-regioni` per tutte e 20), più 4 preventivi per stima (−30%, +10%, +25%, +40%: sotto, sulle due soglie e oltre). Il 16/11/2026: **14.202 casi, tutti identici**, in circa 7 minuti.
 - I test automatici (`tests/Feature/CalcoloStimaTest.php`) fissano 10 casi con i valori restituiti dalla procedura MySQL.
 
+## Più lavori in un preventivo (N1, 3/12/2026)
+
+- **`POST /api/verifica`** accetta `intervento_ids` (da 1 a 3 lavori) al posto di `intervento_id`; i due campi insieme, o un lavoro con `altro_intervento`, sono rifiutati. Con un lavoro solo la risposta è identica a prima.
+- **`CalcoloStima::calcolaLavori`**: somma le righe senza arrotondarle, IVA una volta alla fine, un solo verdetto sul totale. Le ore si sommano e il minimo dell'officina vale una volta sola, come riga a parte. Se un lavoro è incompleto non c'è verdetto. La risposta aggiunge `lavori`, con la stima di ognuno.
+- **`LavoriCompresi`**: un lavoro è compreso in un altro se tutti i suoi ricambi sono anche nell'altro, su quella versione. Le versioni lo dicono al sito (`lavori_compresi`) e l'API rifiuta ogni coppia con ricambi in comune.
+- **Salvataggio** della richiesta e dei suoi lavori insieme, oppure niente. La procedura MySQL `calcola_stima` resta per un lavoro solo.
+
 ## Controlli di sicurezza (L6, 16/11/2026)
 
 Registrati in `bootstrap/app.php`, valgono per ogni richiesta (codice in `app/Http/Middleware`):

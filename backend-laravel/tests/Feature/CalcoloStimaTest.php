@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Intervention;
+use App\Models\LaborHour;
 use App\Models\Region;
 use App\Models\Variant;
 use App\Services\Stima\CalcoloStima;
+use App\Services\Stima\Decimale;
+use App\Services\Stima\LavoriCompresi;
 use App\Services\Stima\Stima;
+use App\Services\Stima\StimaLavori;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -125,5 +129,81 @@ class CalcoloStimaTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->stima('Panda (319)', 'Tagliando completo', 'usato', 'generica', 'Lombardia');
+    }
+
+    // ---------------------------------------------------------------- più lavori (N1)
+
+    /** @param  list<string>  $interventi */
+    private function lavori(string $modello, array $interventi, ?string $preventivo = null): StimaLavori
+    {
+        return app(CalcoloStima::class)->calcolaLavori(
+            Variant::whereHas('modello', fn ($q) => $q->where('nome', $modello))->value('id'),
+            array_map(fn ($nome) => Intervention::where('nome', $nome)->value('id'), $interventi),
+            'equivalente',
+            Region::where('nome', 'Lombardia')->value('id'),
+            'generica',
+            $preventivo,
+        );
+    }
+
+    public function test_il_minimo_dell_officina_vale_una_volta_sola(): void
+    {
+        // batteria 0,15 h + filtro abitacolo 0,20 h: il minimo porta a 0,50 h in tutto, non a 0,50 h per lavoro
+        $s = $this->lavori('Panda (319)', ['Batteria', 'Filtro abitacolo']);
+
+        $this->assertSame('27.00', $s->totale->manodoperaNetto);     // 0,50 x 54; con l'IVA 32,94
+        $ore = array_values(array_filter($s->totale->righe, fn ($r) => ! $r->eRicambio()));
+        $this->assertSame(['0.15', '0.20', '0.15'], array_column($ore, 'quantita'));
+        $this->assertSame(CalcoloStima::MINIMO_OFFICINA, $ore[2]->voce);
+    }
+
+    public function test_sopra_il_minimo_la_somma_e_esatta_per_ogni_coppia_ammessa(): void
+    {
+        $panda = Variant::whereHas('modello', fn ($q) => $q->where('nome', 'Panda (319)'))->value('id');
+        $compresi = app(LavoriCompresi::class);
+        $calcolo = app(CalcoloStima::class);
+        $regione = Region::where('nome', 'Lombardia')->value('id');
+        $ids = Intervention::orderBy('id')->pluck('id')->all();
+        $somma = fn ($s) => Decimale::somma(...array_map(fn ($r) => $r->totaleNetto, $s->righe));
+        $provate = 0;
+        foreach ($ids as $n => $a) {
+            foreach (array_slice($ids, $n + 1) as $b) {
+                if ($compresi->ricambiInComune($panda, $a, $b)) {
+                    continue;
+                }
+                $singole = array_map(fn ($id) => $calcolo->calcola($panda, $id, 'equivalente', $regione, 'generica'), [$a, $b]);
+                $insieme = $calcolo->calcolaLavori($panda, [$a, $b], 'equivalente', $regione, 'generica');
+                $oreVere = array_map(fn ($id) => LaborHour::where('variante_id', $panda)->where('intervento_id', $id)->value('ore'), [$a, $b]);
+                if (min($oreVere) < 0.5) {
+                    continue;   // qui il minimo cambia la somma: lo prova il test precedente
+                }
+                $this->assertSame(Decimale::somma($somma($singole[0]), $somma($singole[1])), $somma($insieme->totale), "{$a}+{$b}");
+                $provate++;
+            }
+        }
+        $this->assertGreaterThan(20, $provate);
+    }
+
+    public function test_l_ordine_dei_lavori_non_conta(): void
+    {
+        $a = $this->lavori('Panda (319)', ['Batteria', 'Frizione', 'Freni anteriori'], '900');
+        $b = $this->lavori('Panda (319)', ['Freni anteriori', 'Batteria', 'Frizione'], '900');
+
+        $this->assertEquals($a, $b);
+    }
+
+    public function test_un_lavoro_incompleto_toglie_il_verdetto_e_dice_quale(): void
+    {
+        $s = $this->lavori('Clio IV (BH)', ['Tagliando completo', 'Freni anteriori'], '500');
+
+        $this->assertFalse($s->totale->completo);
+        $this->assertSame('dati_insufficienti', $s->totale->esito);
+        $this->assertContains('Tagliando completo: Olio motore (quantità non nota)', $s->totale->mancanti);
+    }
+
+    public function test_meno_di_due_lavori_o_doppioni_non_si_calcolano(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->lavori('Panda (319)', ['Batteria', 'Batteria']);
     }
 }

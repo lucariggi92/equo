@@ -8,6 +8,7 @@ use App\Models\Intervention;
 use App\Models\PartPrice;
 use App\Models\Region;
 use App\Services\Stima\InterventiPrevisti;
+use App\Services\Stima\LavoriCompresi;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -29,7 +30,7 @@ class OpzioniController extends Controller
         'catena' => 'Catena di assistenza',
     ];
 
-    public function __invoke(InterventiPrevisti $previsti): JsonResponse
+    public function __invoke(InterventiPrevisti $previsti, LavoriCompresi $compresi): JsonResponse
     {
         $soloCompleti = config('equo.solo_modelli_completi');
 
@@ -45,7 +46,7 @@ class OpzioniController extends Controller
                 'modelli' => $marca->modelli->map(fn ($m) => [
                     'id' => $m->id,
                     'nome' => $m->nome,
-                    'varianti' => $m->varianti->map(fn ($v) => VariantiController::formato($v, $previsti))->values(),
+                    'varianti' => $m->varianti->map(fn ($v) => VariantiController::formato($v, $previsti, $compresi))->values(),
                 ])->values(),
             ])
             ->values();

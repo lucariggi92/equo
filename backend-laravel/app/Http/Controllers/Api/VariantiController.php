@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\VariantiRequest;
 use App\Models\Variant;
 use App\Services\Stima\InterventiPrevisti;
+use App\Services\Stima\LavoriCompresi;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -14,7 +15,7 @@ use Illuminate\Http\JsonResponse;
  */
 class VariantiController extends Controller
 {
-    public function __invoke(VariantiRequest $request, InterventiPrevisti $previsti): JsonResponse
+    public function __invoke(VariantiRequest $request, InterventiPrevisti $previsti, LavoriCompresi $compresi): JsonResponse
     {
         $anno = $request->validated('anno');
 
@@ -24,13 +25,13 @@ class VariantiController extends Controller
                 ->where(fn ($q) => $q->whereNull('anno_produzione_fine')->orWhere('anno_produzione_fine', '>=', $anno)))
             ->orderBy('etichetta')
             ->get()
-            ->map(fn (Variant $v) => self::formato($v, $previsti));
+            ->map(fn (Variant $v) => self::formato($v, $previsti, $compresi));
 
         return response()->json(['varianti' => $varianti]);
     }
 
     /** Una versione come la vede il sito React; usata anche da /api/opzioni. */
-    public static function formato(Variant $v, InterventiPrevisti $previsti): array
+    public static function formato(Variant $v, InterventiPrevisti $previsti, LavoriCompresi $compresi): array
     {
         return [
             'id' => $v->id,
@@ -40,6 +41,8 @@ class VariantiController extends Controller
             'anno_produzione_inizio' => $v->anno_produzione_inizio,
             'anno_produzione_fine' => $v->anno_produzione_fine,
             'interventi_non_previsti' => $previsti->nonPrevisti($v),
+            // lavori da non aggiungere a un altro che li comprende già (N1)
+            'lavori_compresi' => $compresi->perVersione($v),
         ];
     }
 }

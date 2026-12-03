@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\SoloAggiunta;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * Richieste anonime degli utenti (nessun dato personale). Si possono solo aggiungere.
@@ -18,7 +19,7 @@ class QuoteRequest extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['variante_id', 'anno_immatricolazione', 'intervento_id', 'altro_intervento', 'qualita', 'regione_id', 'tipo_officina', 'importo_preventivo', 'iva_inclusa', 'stima_calcolata', 'scostamento_pct', 'esito'];
+    protected $fillable = ['variante_id', 'anno_immatricolazione', 'intervento_id', 'numero_interventi', 'altro_intervento', 'qualita', 'regione_id', 'tipo_officina', 'importo_preventivo', 'iva_inclusa', 'stima_calcolata', 'scostamento_pct', 'esito'];
 
     protected function casts(): array
     {
@@ -39,6 +40,12 @@ class QuoteRequest extends Model
     public function intervento(): BelongsTo
     {
         return $this->belongsTo(Intervention::class, 'intervento_id');
+    }
+
+    /** I lavori, solo se sono 2 o 3; con un lavoro solo si usa intervento(). */
+    public function interventi(): BelongsToMany
+    {
+        return $this->belongsToMany(Intervention::class, 'quote_request_interventions', 'richiesta_id', 'intervento_id');
     }
 
     public function regione(): BelongsTo

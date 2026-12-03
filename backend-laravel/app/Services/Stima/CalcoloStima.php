@@ -30,24 +30,103 @@ final class CalcoloStima
 
     public const OFFICINE = ['concessionaria', 'generica', 'catena'];
 
+    /** Riga che porta le ore di un preventivo con più lavori al minimo fatturato. */
+    public const MINIMO_OFFICINA = "Minimo dell'officina";
+
     /** Interventi che senza olio motore non sono completi. */
     public const INTERVENTI_CON_OLIO = ['Tagliando completo', 'Cambio olio e filtro'];
 
     public function calcola(int $varianteId, int $interventoId, string $qualita, int $regioneId, string $officina, ?string $preventivo = null, ?Sostituzioni $sostituzioni = null): Stima
     {
-        $sostituzioni ??= new Sostituzioni;
+        $this->controlla($qualita, $officina);
+        $impostazioni = $this->impostazioni();
+        [$righe, $olioMancante] = $this->righeLavoro($varianteId, $interventoId, $qualita, $regioneId, $officina,
+            $impostazioni['ore_minime'], $sostituzioni ?? new Sostituzioni);
+
+        return $this->riassumi($righe, $olioMancante, $preventivo, $impostazioni);
+    }
+
+    /**
+     * N1: più lavori nello stesso preventivo. Le righe si sommano senza arrotondarle, l'IVA si applica una volta alla fine;
+     * le ore si sommano e il minimo dell'officina vale una volta sola, come riga a parte. Se un lavoro non è completo
+     * non c'è verdetto. I lavori con ricambi in comune vanno esclusi prima (LavoriCompresi).
+     *
+     * @param  list<int>  $interventiId  da 2 in su, tutti diversi; l'ordine non conta
+     */
+    public function calcolaLavori(int $varianteId, array $interventiId, string $qualita, int $regioneId, string $officina, ?string $preventivo = null): StimaLavori
+    {
+        $this->controlla($qualita, $officina);
+        if (count($interventiId) < 2 || count(array_unique($interventiId)) !== count($interventiId)) {
+            throw new InvalidArgumentException('Servono almeno due lavori, tutti diversi');
+        }
+        $impostazioni = $this->impostazioni();
+        $nomi = Intervention::whereIn('id', $interventiId)->pluck('nome', 'id');
+        sort($interventiId);
+
+        $lavori = [];
+        $righe = [];
+        $mancanti = [];
+        $completo = true;
+        foreach ($interventiId as $id) {
+            [$righeLavoro, $olioMancante] = $this->righeLavoro($varianteId, $id, $qualita, $regioneId, $officina, '0', new Sostituzioni);
+            $lavori[$id] = $stima = $this->riassumi($righeLavoro, $olioMancante, null, $impostazioni);
+            $righe = [...$righe, ...$righeLavoro];
+            $completo = $completo && $stima->completo;
+            foreach ($stima->mancanti as $voce) {
+                $mancanti[] = "{$nomi[$id]}: {$voce}";
+            }
+            if ($stima->manodoperaPresente !== true) {
+                $mancanti[] = "{$nomi[$id]}: tempo di lavoro";
+            }
+        }
+
+        $manodopera = array_values(array_filter($righe, fn (RigaStima $r) => ! $r->eRicambio()));
+        $manodoperaPresente = count($manodopera) === count($interventiId);
+        if ($manodoperaPresente) {
+            $ore = Decimale::somma(...array_map(fn (RigaStima $r) => $r->quantita, $manodopera));
+            $differenza = Decimale::meno($impostazioni['ore_minime'], $ore);
+            if (Decimale::confronta($differenza, '0') > 0) {
+                $tariffa = $manodopera[0]->prezzoNetto;
+                $totale = Decimale::arrotonda(Decimale::per($differenza, $tariffa), 4);
+                $righe[] = new RigaStima(
+                    tipo: 'manodopera',
+                    voce: self::MINIMO_OFFICINA,
+                    quantita: Decimale::arrotonda($differenza, 2),
+                    prezzoNetto: $tariffa,
+                    metodo: 'assunzione',
+                    totaleNetto: $totale,
+                    totaleMin: $totale,
+                    totaleMax: $totale,
+                );
+            }
+        }
+
+        return new StimaLavori(
+            $this->riassumi($righe, false, $preventivo, $impostazioni, $completo, $mancanti, $manodoperaPresente),
+            $lavori,
+        );
+    }
+
+    private function controlla(string $qualita, string $officina): void
+    {
         if (! in_array($qualita, self::QUALITA, true)) {
             throw new InvalidArgumentException("Qualità non valida: {$qualita}");
         }
         if (! in_array($officina, self::OFFICINE, true)) {
             throw new InvalidArgumentException("Tipo di officina non valido: {$officina}");
         }
+    }
 
-        $impostazioni = Setting::whereIn('chiave', ['iva_pct', 'ore_minime', 'soglia_sopra_media', 'soglia_anomalo', 'soglia_molto_sotto'])
-            ->pluck('valore', 'chiave');
-        $iva = Decimale::diviso($impostazioni['iva_pct'], '100', 2);      // 22.00 / 100 = 0.220000
-        $oreMinime = $impostazioni['ore_minime'];
+    /** @return array<string, string> */
+    private function impostazioni(): array
+    {
+        return Setting::whereIn('chiave', ['iva_pct', 'ore_minime', 'soglia_sopra_media', 'soglia_anomalo', 'soglia_molto_sotto'])
+            ->pluck('valore', 'chiave')->all();
+    }
 
+    /** @return array{0: list<RigaStima>, 1: bool} le righe di un lavoro e se manca l'olio */
+    private function righeLavoro(int $varianteId, int $interventoId, string $qualita, int $regioneId, string $officina, string $oreMinime, Sostituzioni $sostituzioni): array
+    {
         $righe = [...$this->righeRicambi($varianteId, $interventoId, $qualita, $officina, $sostituzioni)];
         $manodopera = $this->rigaManodopera($varianteId, $interventoId, $regioneId, $officina, $oreMinime, $sostituzioni);
         if ($manodopera !== null) {
@@ -56,12 +135,26 @@ final class CalcoloStima
         // stesso ordine della procedura: prima i ricambi per nome, poi la manodopera
         usort($righe, fn (RigaStima $a, RigaStima $b) => [$b->tipo, $a->voce] <=> [$a->tipo, $b->voce]);
 
-        $ricambi = array_values(array_filter($righe, fn (RigaStima $r) => $r->eRicambio()));
-        $mancanti = array_values(array_map(fn (RigaStima $r) => $r->voce, array_filter($ricambi, fn (RigaStima $r) => $r->totaleNetto === null)));
-
         $nomeIntervento = Intervention::whereKey($interventoId)->value('nome');
         $olioMancante = in_array($nomeIntervento, self::INTERVENTI_CON_OLIO, true)
-            && ! collect($ricambi)->contains(fn (RigaStima $r) => $r->voce === 'Olio motore');
+            && ! collect($righe)->contains(fn (RigaStima $r) => $r->eRicambio() && $r->voce === 'Olio motore');
+
+        return [$righe, $olioMancante];
+    }
+
+    /**
+     * Somme, IVA, completezza e verdetto. Con più lavori completezza, mancanti e manodopera arrivano già decisi lavoro per lavoro.
+     *
+     * @param  list<RigaStima>  $righe
+     * @param  array<string, string>  $impostazioni
+     * @param  list<string>|null  $mancanti
+     */
+    private function riassumi(array $righe, bool $olioMancante, ?string $preventivo, array $impostazioni,
+        ?bool $completo = null, ?array $mancanti = null, ?bool $manodoperaPresente = null): Stima
+    {
+        $iva = Decimale::diviso($impostazioni['iva_pct'], '100', 2);      // 22.00 / 100 = 0.220000
+        $ricambi = array_values(array_filter($righe, fn (RigaStima $r) => $r->eRicambio()));
+        $mancanti ??= array_values(array_map(fn (RigaStima $r) => $r->voce, array_filter($ricambi, fn (RigaStima $r) => $r->totaleNetto === null)));
         if ($olioMancante) {
             $mancanti[] = 'Olio motore (quantità non nota)';
         }
@@ -83,14 +176,14 @@ final class CalcoloStima
             return $parte === null ? null : Decimale::arrotonda(Decimale::diviso(Decimale::per('100', $parte), $valoreRicambi, 4), 0);
         };
 
-        $manodoperaPresente = $ciSonoRighe ? $manodopera !== null : null;
-        $completo = count($ricambi) > 0
+        $manodoperaPresente ??= $ciSonoRighe ? count($ricambi) < count($righe) : null;
+        $completo ??= count($ricambi) > 0
             && count($mancanti) === 0
-            && $manodopera !== null
+            && $manodoperaPresente === true
             && ! $olioMancante;
         $stima = $r2($totale === null ? null : Decimale::per($totale, Decimale::somma('1', $iva)));
 
-        [$scostamento, $esito, $avviso] = $this->verdetto($preventivo, $stima, $completo, $impostazioni->all());
+        [$scostamento, $esito, $avviso] = $this->verdetto($preventivo, $stima, $completo, $impostazioni);
 
         return new Stima(
             righe: $righe,

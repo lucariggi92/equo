@@ -35,7 +35,7 @@ class RichiestaResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return QuoteRequest::on('import')->with(['variante.modello', 'intervento', 'regione']);
+        return QuoteRequest::on('import')->with(['variante.modello', 'intervento', 'interventi', 'regione']);
     }
 
     public static function table(Table $table): Table
@@ -47,7 +47,11 @@ class RichiestaResource extends Resource
                 TextColumn::make('variante.modello.nome')->label('Modello'),
                 TextColumn::make('variante.etichetta')->label('Versione')->toggleable(),
                 TextColumn::make('intervento.nome')->label('Intervento')
-                    ->default(fn (QuoteRequest $r) => $r->altro_intervento ? "Altro: {$r->altro_intervento}" : '—'),
+                    ->default(fn (QuoteRequest $r) => match (true) {
+                        $r->numero_interventi > 1 => $r->interventi->sortBy('id')->pluck('nome')->implode(' + '),
+                        (bool) $r->altro_intervento => "Altro: {$r->altro_intervento}",
+                        default => '—',
+                    }),
                 TextColumn::make('qualita')->label('Qualità')->toggleable(),
                 TextColumn::make('regione.nome')->label('Regione'),
                 TextColumn::make('tipo_officina')->label('Officina'),

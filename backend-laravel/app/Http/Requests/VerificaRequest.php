@@ -6,6 +6,7 @@ use App\Models\Intervention;
 use App\Models\Variant;
 use App\Services\Stima\CalcoloStima;
 use App\Services\Stima\InterventiPrevisti;
+use App\Services\Stima\LavoriCompresi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -16,6 +17,17 @@ use Illuminate\Validation\Validator;
  */
 class VerificaRequest extends FormRequest
 {
+    /** N1: lavori al massimo in un preventivo (lo stesso limite è nel vincolo di quote_requests). */
+    public const LAVORI_MASSIMI = 3;
+
+    /** @return list<int> i lavori scelti, da intervento_id oppure da intervento_ids; vuoto con "altro intervento" */
+    public function lavori(): array
+    {
+        $ids = $this->input('intervento_ids') ?? array_filter([$this->input('intervento_id')], fn ($id) => $id !== null);
+
+        return array_map(intval(...), array_values($ids));
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -28,9 +40,13 @@ class VerificaRequest extends FormRequest
 
         return [
             'variante_id' => ['required', 'integer', 'min:1', 'exists:variants,id'],
-            'intervento_id' => ['required_without:altro_intervento', 'nullable', 'integer', 'min:1',
+            'intervento_id' => ['required_without_all:altro_intervento,intervento_ids', 'nullable', 'integer', 'min:1', 'prohibits:altro_intervento',
                 Rule::exists('interventions', 'id')->where('visibile_nel_form', true)],
-            'altro_intervento' => ['required_without:intervento_id', 'nullable', 'string', 'min:3', 'max:120'],
+            'intervento_ids' => ['bail', 'nullable', 'array', 'list', 'min:1', 'max:'.self::LAVORI_MASSIMI,
+                'prohibits:intervento_id,altro_intervento'],
+            'intervento_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct',
+                Rule::exists('interventions', 'id')->where('visibile_nel_form', true)],
+            'altro_intervento' => ['required_without_all:intervento_id,intervento_ids', 'nullable', 'string', 'min:3', 'max:120'],
             'qualita' => ['required', Rule::in(CalcoloStima::QUALITA)],
             'regione_id' => ['required', 'integer', 'min:1', 'exists:regions,id'],
             'tipo_officina' => ['required', Rule::in(CalcoloStima::OFFICINE)],
@@ -46,9 +62,15 @@ class VerificaRequest extends FormRequest
         return [
             'variante_id.required' => 'Scegli la versione dell\'auto.',
             'variante_id.*' => 'Versione dell\'auto non valida.',
-            'intervento_id.required_without' => 'Scegli l\'intervento o descrivilo.',
+            'intervento_id.required_without_all' => 'Scegli l\'intervento o descrivilo.',
+            'intervento_id.prohibits' => 'Scegli un intervento dall\'elenco oppure descrivilo, non entrambi.',
+            'intervento_ids.prohibits' => 'Scegli gli interventi dall\'elenco oppure descrivine uno, non entrambi.',
+            'intervento_ids.max' => 'Puoi scegliere al massimo '.self::LAVORI_MASSIMI.' interventi.',
+            'intervento_ids.*.distinct' => 'Lo stesso intervento è scelto due volte.',
+            'intervento_ids' => 'Interventi non validi.',
+            'intervento_ids.*' => 'Intervento non valido.',
             'intervento_id.*' => 'Intervento non valido.',
-            'altro_intervento.required_without' => 'Scegli l\'intervento o descrivilo.',
+            'altro_intervento.required_without_all' => 'Scegli l\'intervento o descrivilo.',
             'altro_intervento.*' => 'Descrivi l\'intervento in 3-120 caratteri.',
             'qualita.*' => 'Scegli la qualità del ricambio.',
             'regione_id.*' => 'Scegli la regione.',
@@ -74,10 +96,16 @@ class VerificaRequest extends FormRequest
 
                 return;
             }
-            $intervento = $this->input('intervento_id');
-            if ($intervento !== null && ! app(InterventiPrevisti::class)->previsto($variante, (int) $intervento)) {
-                $nome = Intervention::whereKey($intervento)->value('nome');
-                $validator->errors()->add('intervento_id', "{$nome}: intervento non previsto per questa versione dell'auto.");
+            $lavori = $this->lavori();
+            $campo = $this->input('intervento_ids') !== null ? 'intervento_ids' : 'intervento_id';
+            $nomi = Intervention::whereIn('id', $lavori)->pluck('nome', 'id');
+            foreach ($lavori as $n => $lavoro) {
+                if (! app(InterventiPrevisti::class)->previsto($variante, $lavoro)) {
+                    $validator->errors()->add($campo, "{$nomi[$lavoro]}: intervento non previsto per questa versione dell'auto.");
+                }
+                foreach (array_slice($lavori, $n + 1) as $altro) {
+                    $this->controllaCoppia($validator, $variante->id, $lavoro, $altro, $nomi->all());
+                }
             }
             $anno = $this->input('anno_immatricolazione');
             if ($anno !== null && ($anno < $variante->anno_produzione_inizio
@@ -85,5 +113,24 @@ class VerificaRequest extends FormRequest
                 $validator->errors()->add('anno_immatricolazione', 'Questa versione non era in produzione in quell\'anno: controlla la versione scelta.');
             }
         }];
+    }
+
+    /**
+     * N1: due lavori con ricambi in comune non stanno nello stesso preventivo (il pezzo si conterebbe due volte).
+     *
+     * @param  array<int, string>  $nomi
+     */
+    private function controllaCoppia(Validator $validator, int $varianteId, int $a, int $b, array $nomi): void
+    {
+        $compresi = app(LavoriCompresi::class);
+        $messaggio = match (true) {
+            $compresi->compreso($varianteId, $a, $b) => "{$nomi[$a]}: già compreso in {$nomi[$b]}.",
+            $compresi->compreso($varianteId, $b, $a) => "{$nomi[$b]}: già compreso in {$nomi[$a]}.",
+            $compresi->ricambiInComune($varianteId, $a, $b) => "{$nomi[$a]} e {$nomi[$b]} hanno ricambi in comune: verificali uno alla volta.",
+            default => null,
+        };
+        if ($messaggio !== null) {
+            $validator->errors()->add('intervento_ids', $messaggio);
+        }
     }
 }
