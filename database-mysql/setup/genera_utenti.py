@@ -25,9 +25,11 @@ DB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # database
 BE = os.path.join(os.path.dirname(DB), 'backend-laravel')
 
 TABELLE = ('brands,car_models,components,intervention_components,interventions,labor_hours,labor_rates,'
-           'market_benchmarks,markups,part_prices,part_qualities,price_samples,quote_requests,reference_prices,regions,'
+           'market_benchmarks,markups,part_prices,part_qualities,price_samples,quote_request_interventions,quote_requests,'
+           'reference_prices,regions,'
            'settings,sources,spare_parts,variants').split(',')
-CATALOGO = [t for t in TABELLE if t != 'quote_requests']
+RICHIESTE = ['quote_requests', 'quote_request_interventions']      # l'API può solo aggiungere righe
+CATALOGO = [t for t in TABELLE if t not in RICHIESTE]
 # tabelle di Laravel usate dall'area riservata (account, sessioni, cache); 'migrations' resta solo a equo_schema.
 # password_reset_tokens, jobs, job_batches e failed_jobs sono state tolte il 16/11/2026: niente recupero via email
 # e niente lavori in background.
@@ -66,11 +68,11 @@ def script(pw_api, pw_import, pw_schema):
          "-- le tabelle devono esistere: equo_test si costruisce prima con le migration.",
          "-- =====================================================================",
          ""]
-    s.append("-- equo_api: sola lettura del catalogo + inserimento in quote_requests; nessun accesso alle tabelle dell'area riservata")
+    s.append("-- equo_api: sola lettura del catalogo + inserimento nelle richieste (quote_requests, quote_request_interventions); nessun accesso alle tabelle dell'area riservata")
     s.append(utente('equo_api', pw_api))
     for db in DATABASE:
         s += [f"GRANT SELECT ON {db}.{t} TO 'equo_api'@'localhost';" for t in CATALOGO]
-        s.append(f"GRANT INSERT ON {db}.quote_requests TO 'equo_api'@'localhost';")
+        s += [f"GRANT INSERT ON {db}.{t} TO 'equo_api'@'localhost';" for t in RICHIESTE]
     s.append("")
     s.append("-- equo_import: dati (lettura e scrittura), procedure, tabelle di Laravel per l'area riservata;")
     s.append("-- il registro delle azioni si può solo leggere e aggiungere, mai modificare o cancellare")

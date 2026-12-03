@@ -115,6 +115,65 @@ class ProtezioneDatiTest extends TestCase
         }
     }
 
+    /** N1: una richiesta con più lavori; $cambia sostituisce alcuni valori. */
+    private function richiestaConPiuLavori(array $cambia = []): int
+    {
+        return DB::table('quote_requests')->insertGetId(array_merge([
+            'variante_id' => Variant::value('id'),
+            'intervento_id' => null,
+            'numero_interventi' => 2,
+            'qualita' => 'equivalente',
+            'regione_id' => Region::where('nome', 'Lombardia')->value('id'),
+            'tipo_officina' => 'generica',
+            'importo_preventivo' => 400,
+            'iva_inclusa' => true,
+        ], $cambia));
+    }
+
+    public function test_i_lavori_di_una_richiesta_si_possono_solo_aggiungere(): void
+    {
+        $db = DB::connection('mysql');
+        $db->beginTransaction();
+        try {
+            $id = $this->richiestaConPiuLavori();
+            $lavori = DB::table('interventions')->whereIn('nome', ['Tagliando completo', 'Freni anteriori'])->pluck('id');
+            $this->assertCount(2, $lavori);
+            foreach ($lavori as $lavoro) {
+                $this->assertTrue(DB::table('quote_request_interventions')->insert(['richiesta_id' => $id, 'intervento_id' => $lavoro]));
+            }
+
+            $this->rifiutatoDaMysql(fn () => DB::table('quote_request_interventions')->update(['intervento_id' => 1]));
+            $this->rifiutatoDaMysql(fn () => DB::table('quote_request_interventions')->delete());
+            $this->rifiutatoDaMysql(fn () => DB::table('quote_request_interventions')->count());
+        } finally {
+            $db->rollBack();
+        }
+    }
+
+    public function test_mysql_rifiuta_un_numero_di_lavori_non_coerente(): void
+    {
+        $tagliando = DB::table('interventions')->where('nome', 'Tagliando completo')->value('id');
+        $casi = [
+            'zero lavori' => ['numero_interventi' => 0],
+            'quattro lavori' => ['numero_interventi' => 4],
+            'un lavoro senza dire quale' => ['numero_interventi' => 1],
+            'due lavori ma uno anche nella richiesta' => ['intervento_id' => $tagliando],
+            'due lavori e testo libero' => ['altro_intervento' => 'prova'],
+        ];
+        $db = DB::connection('mysql');
+        foreach ($casi as $nome => $cambia) {
+            $db->beginTransaction();
+            try {
+                $this->richiestaConPiuLavori($cambia);
+                $this->fail("Caso accettato per errore: {$nome}");
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('ck_quote_requests_intervento', $e->getMessage(), $nome);
+            } finally {
+                $db->rollBack();
+            }
+        }
+    }
+
     public function test_il_registro_delle_azioni_si_puo_solo_aggiungere(): void
     {
         $db = DB::connection('import');

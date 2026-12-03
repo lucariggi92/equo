@@ -5,7 +5,7 @@
 #
 # Contiene solo i dati delle 18 tabelle del catalogo (auto, interventi, ricambi, prezzi con le loro fonti, ore,
 # tariffe, ricarichi, valori di mercato, impostazioni). NON contiene: account dell'area riservata, sessioni,
-# registro delle azioni, richieste anonime degli utenti (quote_requests), procedure (stanno in queries/).
+# registro delle azioni, richieste anonime degli utenti (quote_requests, quote_request_interventions), procedure (stanno in queries/).
 # Le tabelle si creano prima con le migration di Laravel; questo file le riempie (le svuota prima).
 # Da rilanciare dopo ogni import, se si vuole aggiornare la versione pubblicata.
 param([string]$Database = 'equo')

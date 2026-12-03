@@ -1,6 +1,6 @@
 # Schema del database `equo`
 
-Le 19 tabelle dei dati di EQUO e i loro collegamenti (dal 16/11/2026 lo schema sta nelle migration di Laravel; la tabella delle fatture `calibrations` è stata tolta). GitHub disegna il diagramma da solo; la versione in immagine è in [`../docs/architettura/schema-database-equo.png`](../docs/architettura/schema-database-equo.png).
+Le 20 tabelle dei dati di EQUO e i loro collegamenti (dal 16/11/2026 lo schema sta nelle migration di Laravel; la tabella delle fatture `calibrations` è stata tolta). GitHub disegna il diagramma da solo; la versione in immagine è in [`../docs/architettura/schema-database-equo.png`](../docs/architettura/schema-database-equo.png).
 Nomi delle tabelle in inglese, nomi delle colonne in italiano (revisione PM del 2026-11-12).
 
 ```mermaid
@@ -29,6 +29,8 @@ erDiagram
   variants |o--o{ quote_requests : "auto"
   interventions |o--o{ quote_requests : "scelto"
   regions ||--o{ quote_requests : "dove"
+  quote_requests ||--o{ quote_request_interventions : "più lavori"
+  interventions ||--o{ quote_request_interventions : "scelto"
 
   brands { smallint id PK
     varchar nome UK }
@@ -136,6 +138,7 @@ erDiagram
     smallint variante_id FK
     smallint anno_immatricolazione
     tinyint intervento_id FK
+    tinyint numero_interventi
     varchar altro_intervento
     enum qualita
     tinyint regione_id FK
@@ -143,6 +146,8 @@ erDiagram
     decimal importo_preventivo
     decimal stima_calcolata
     enum esito }
+  quote_request_interventions { int richiesta_id FK
+    tinyint intervento_id FK }
   settings { varchar chiave PK
     varchar valore }
 ```
@@ -181,4 +186,4 @@ erDiagram
 5. `markups` dà il fattore per (`tipo_officina`, `tipo_fonte`).
 6. `labor_hours` × `labor_rates` (regione + tipo officina) dà la manodopera.
 7. Alla somma si applica `settings.iva_pct`.
-8. La richiesta e il verdetto si salvano, anonimi, in `quote_requests`.
+8. La richiesta e il verdetto si salvano, anonimi, in `quote_requests`; se i lavori sono 2 o 3, ognuno ha una riga in `quote_request_interventions`.

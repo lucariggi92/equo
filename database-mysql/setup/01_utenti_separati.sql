@@ -17,7 +17,7 @@
 -- le tabelle devono esistere: equo_test si costruisce prima con le migration.
 -- =====================================================================
 
--- equo_api: sola lettura del catalogo + inserimento in quote_requests; nessun accesso alle tabelle dell'area riservata
+-- equo_api: sola lettura del catalogo + inserimento nelle richieste (quote_requests, quote_request_interventions); nessun accesso alle tabelle dell'area riservata
 CREATE USER IF NOT EXISTS 'equo_api'@'localhost' IDENTIFIED BY 'CAMBIA_PASSWORD_API';
 ALTER USER 'equo_api'@'localhost' IDENTIFIED BY 'CAMBIA_PASSWORD_API';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'equo_api'@'localhost';
@@ -40,6 +40,7 @@ GRANT SELECT ON equo.sources TO 'equo_api'@'localhost';
 GRANT SELECT ON equo.spare_parts TO 'equo_api'@'localhost';
 GRANT SELECT ON equo.variants TO 'equo_api'@'localhost';
 GRANT INSERT ON equo.quote_requests TO 'equo_api'@'localhost';
+GRANT INSERT ON equo.quote_request_interventions TO 'equo_api'@'localhost';
 GRANT SELECT ON equo_test.brands TO 'equo_api'@'localhost';
 GRANT SELECT ON equo_test.car_models TO 'equo_api'@'localhost';
 GRANT SELECT ON equo_test.components TO 'equo_api'@'localhost';
@@ -59,6 +60,7 @@ GRANT SELECT ON equo_test.sources TO 'equo_api'@'localhost';
 GRANT SELECT ON equo_test.spare_parts TO 'equo_api'@'localhost';
 GRANT SELECT ON equo_test.variants TO 'equo_api'@'localhost';
 GRANT INSERT ON equo_test.quote_requests TO 'equo_api'@'localhost';
+GRANT INSERT ON equo_test.quote_request_interventions TO 'equo_api'@'localhost';
 
 -- equo_import: dati (lettura e scrittura), procedure, tabelle di Laravel per l'area riservata;
 -- il registro delle azioni si può solo leggere e aggiungere, mai modificare o cancellare
@@ -77,6 +79,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON equo.markups TO 'equo_import'@'localhost
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.part_prices TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.part_qualities TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.price_samples TO 'equo_import'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON equo.quote_request_interventions TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.quote_requests TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.reference_prices TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo.regions TO 'equo_import'@'localhost';
@@ -102,6 +105,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.markups TO 'equo_import'@'loca
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.part_prices TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.part_qualities TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.price_samples TO 'equo_import'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.quote_request_interventions TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.quote_requests TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.reference_prices TO 'equo_import'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON equo_test.regions TO 'equo_import'@'localhost';

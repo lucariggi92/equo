@@ -125,7 +125,7 @@ class GestioneAzioniTest extends TestCase
         $r = app(Backup::class)->esegui();
 
         $this->assertStringStartsWith('equo_test-', $r['file']);
-        $this->assertSame(25, $r['tabelle']);
+        $this->assertSame(26, $r['tabelle']);
         $inventario = File::get($this->cartellaProva.'/'.str_replace('.sql', '.inventario.txt', $r['file']));
         // l'inventario riporta le righe vere della tabella, qualunque sia il numero di versioni
         $this->assertMatchesRegularExpression('/^tabella\tvariants\t'.DB::table('variants')->count().'\r?$/m', $inventario);

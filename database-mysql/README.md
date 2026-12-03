@@ -130,13 +130,14 @@ Nomi delle tabelle in inglese, nomi delle colonne in italiano.
 | Ricambi e prezzi | `spare_parts`, `part_qualities`, `part_prices`, `price_samples`, `reference_prices` |
 | Manodopera e ricarico | `labor_hours`, `labor_rates`, `markups`, `market_benchmarks` |
 | Area riservata (Laravel) | `users`, `sessions`, `cache`, `cache_locks`, `admin_audit_log`, `migrations` |
-| Utenti (anonimi) | `quote_requests` |
+| Utenti (anonimi) | `quote_requests`, `quote_request_interventions` |
 
 Note su alcune tabelle:
 
 - **`intervention_components`**: ogni riga dice *per questa variante, in questo intervento, serve questo componente in questa quantità*. Servono sia intervento sia componente perché un intervento ha più pezzi e lo stesso pezzo compare in più interventi (il filtro aria sta nel tagliando e nel "Filtro aria" singolo).
 - **`price_samples`**: ogni prezzo di mercato è la mediana di almeno 2 rilevazioni da negozi indipendenti, e ognuna ha la sua fonte (URL, data, screenshot).
 - **`quote_requests`**: ogni verifica fatta da un utente, senza dati personali. Se l'intervento non è in elenco si salva il testo in `altro_intervento`: ci dice quali interventi aggiungere.
+- **`quote_request_interventions`**: i lavori di un preventivo che ne ha 2 o 3. In quel caso `quote_requests.intervento_id` resta vuoto e `numero_interventi` dice quanti sono, così il totale non sembra il prezzo di un lavoro solo.
 - **`car_models.info_completed`**: TRUE quando i dati del modello sono completi; solo allora il modello compare nel form.
 - **`market_benchmarks`**: tariffe orarie e prezzi al cliente pubblicati da indagini e riviste. Servono alla taratura (M8) al posto delle fatture: confermano o mettono in dubbio i valori EQUO, non li cambiano da soli.
 - **`labor_hours.origine`**: `tempario` se le ore vengono da un tempario pubblicato per quella versione, `assunzione` se sono ancora i valori iniziali D6, `reale` se vengono da fatture od officine.
@@ -153,5 +154,5 @@ Note su alcune tabelle:
 - **Frizione solo se serve**: l'intervento "Frizione" non si propone per le varianti con `cambio = automatico` (convertitore di coppia, e-CVT delle ibride; per ora anche il doppia frizione). Manuale e robotizzato hanno la frizione. Il controllo di copertura non conta questi interventi né come calcolabili né come mancanti; se il dato tecnico manca, l'intervento resta e conta come mancante.
 - **Interventi nel form**: pacchetti e pezzi singoli sono tutti visibili (`interventions.visibile_nel_form = 1`); il form li mostra in un unico elenco con barra di ricerca. Con `0` un intervento si nasconde senza cancellarlo.
 - **Ogni fonte ha un grado** (`sources.affidabilita`: basso / medio / elevato, dal file `import/elenco-fonti.xlsx`). L'import usa le fonti `elevato` anche con un solo valore, le `medio` solo come mediana di almeno 2 negozi indipendenti, le `basso` mai.
-- **Richiesta valida**: in `quote_requests` serve un intervento dal menu oppure il testo di `altro_intervento`.
+- **Richiesta valida**: in `quote_requests` serve un intervento dal menu oppure il testo di `altro_intervento`; con 2 o 3 lavori (`numero_interventi`) restano vuoti entrambi e i lavori stanno in `quote_request_interventions`.
 - **Nessun numero senza metodo e senza etichetta (D5)**: ogni prezzo ha un `metodo` (rilevato, indicativo, rapporto_qualita, mediana_marca, mediana_categoria). Tutto ciò che non è `rilevato` è `da_avvalorare` e porta mediana, intervallo e numero di campioni. La base statistica sta in `reference_prices`; i componenti senza codice usano un ricambio `generico` di categoria.

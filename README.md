@@ -134,7 +134,7 @@ flowchart LR
 
 ### Fase 1 — Database (MySQL 8.4)
 
-- **24 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 81 codici ricambio), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
+- **25 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 81 codici ricambio), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
 - **Scala di affidabilità dei prezzi**: *rilevato* (2 o più negozi indipendenti), *indicativo* (1 negozio), *stimato* (mediana dei pezzi simili della stessa marca o della stessa categoria, con il metodo dichiarato).
 - **4 procedure**: calcolo di stima e verdetto, controlli di copertura (cosa manca per ogni versione), taratura con i valori di mercato pubblicati.
 - **Import da Excel** con controlli (fonti, date, IVA, scarto dei prezzi oltre il ±50% dalla mediana) e caricamento "tutto o niente"; backup e ripristino verificati con un inventario.
@@ -227,7 +227,7 @@ La fase successiva è l'**affinamento dei prezzi**. Il metodo: confrontare ogni 
 |---|---|---|
 | **Sito** | React 19 · Vite 8 · CSS con variabili | mobile-first e responsive, 8 domande, versione chiara e scura, componenti propri (ruota di scelta, schede con foto, mappa delle regioni, riepilogo…) |
 | **API e area riservata** | Laravel 13 · PHP 8.5 · Filament 5 | 4 rotte API, calcolo in aritmetica decimale (bcmath), sicurezza a strati |
-| **Database** | MySQL 8.4 | 24 tabelle, 4 procedure, tre utenti con permessi separati |
+| **Database** | MySQL 8.4 | 25 tabelle, 4 procedure, tre utenti con permessi separati |
 | **Import** | Python 3 · openpyxl | dall'Excel dei dati, con controlli e caricamento "tutto o niente" |
 | **Design** | V1: pipeline AI-first (Stitch → Figma) · V2: ridisegno con Hallmark | colori della V1: Deep Night `#0B0F19` · Steel Blue `#1A365D` · Equo Mint `#38A169`; carattere Sora |
 
