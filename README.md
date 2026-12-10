@@ -194,7 +194,7 @@ Il software fa quello che deve. **Il punto debole è la qualità dei numeri da c
 |---|---|---|
 | Prezzi dei ricambi | 81 | **2 verificati** su 2 o più negozi, 13 indicativi (1 negozio), 66 stimati dalla mediana della stessa marca o della categoria |
 | Prezzi "solidi" (verificati, concordi entro il 25%, recenti) | **0** | anche i 2 verificati hanno negozi in disaccordo (es. filtro olio: 4,41 € contro 11,71 €) |
-| Ore di lavoro | 114 | 78 da tempario, **36 ipotesi** |
+| Ore di lavoro | 114 | 95 da tempario, **19 ipotesi** |
 | Tariffe orarie (20 regioni × 3 tipi di officina) | 60 | **tutte ipotesi**: le fonti pubblicate non sono concordi |
 | Ricarichi sui ricambi | 6 | **ipotesi** |
 | Affidabilità media dei ricambi | circa **70%** | obiettivo prima del lancio: 85% su tagliando e freni |
@@ -215,7 +215,7 @@ La fase successiva è l'**affinamento dei prezzi**. Il metodo: confrontare ogni 
 | Priorità | Cosa | Perché |
 |---|---|---|
 | 1 | **Prezzi dei ricambi da canali ufficiali**: feed dei programmi di affiliazione (es. Awin) di più negozi e interfaccia per sviluppatori di eBay | è la parte più grande dello scarto, e l'unico modo lecito per avere più negozi indipendenti |
-| 2 | **Ore di lavoro per motore** dai siti che le pubblicano (anche stranieri: le ore sono le stesse in ogni paese) | 36 ore su 114 sono ancora ipotesi (Yaris ibrida, Fiesta VI, filtro aria, pompa acqua su metà delle auto) |
+| 2 | **Ore di lavoro per motore** dai siti che le pubblicano (anche stranieri: le ore sono le stesse in ogni paese) | 19 ore su 114 sono ancora ipotesi (pompa acqua, Yaris ibrida, freni e frizione della Fiesta VI) |
 | 3 | **Regole di confronto comuni**: stesso contenuto dell'intervento, stesso motore o generazione, IVA, data, un proprietario = una fonte | senza, si confrontano cose diverse |
 | 4 | **Tariffe orarie e ricarichi** tarati sulle fonti pubblicate concordi | oggi sono ipotesi |
 | 5 | **Dopo il lancio: i preventivi veri degli utenti**, già salvati in forma anonima | sono la fonte più forte; servono almeno 10 preventivi per combinazione |
