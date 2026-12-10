@@ -89,10 +89,10 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200');
 
-        $this->assertSame(['171.25', '148.27', '193.18'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['158.73', '135.75', '180.67'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertFalse($s->completo);
         $this->assertSame(['Olio motore (quantità non nota)'], $s->mancanti);
-        $this->assertSame(['16.8', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['26.0', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_qualita_originale_senza_prezzi(): void
@@ -148,12 +148,12 @@ class CalcoloStimaTest extends TestCase
 
     public function test_il_minimo_dell_officina_vale_una_volta_sola(): void
     {
-        // batteria 0,15 h + filtro abitacolo 0,20 h: il minimo porta a 0,50 h in tutto, non a 0,50 h per lavoro
+        // batteria 0,20 h + filtro abitacolo 0,20 h: il minimo porta a 0,50 h in tutto, non a 0,50 h per lavoro
         $s = $this->lavori('Panda (319)', ['Batteria', 'Filtro abitacolo']);
 
         $this->assertSame('27.00', $s->totale->manodoperaNetto);     // 0,50 x 54; con l'IVA 32,94
         $ore = array_values(array_filter($s->totale->righe, fn ($r) => ! $r->eRicambio()));
-        $this->assertSame(['0.15', '0.20', '0.15'], array_column($ore, 'quantita'));
+        $this->assertSame(['0.20', '0.20', '0.10'], array_column($ore, 'quantita'));
         $this->assertSame(CalcoloStima::MINIMO_OFFICINA, $ore[2]->voce);
     }
 
