@@ -137,25 +137,25 @@ class ApiTest extends TestCase
     public function test_verifica_tagliando_panda_e_salva_la_richiesta(): void
     {
         $this->postJson('/api/verifica', $this->verificaPanda())->assertOk()
-            ->assertJsonPath('riepilogo.stima_iva_inclusa', '242.84')
-            ->assertJsonPath('riepilogo.stima_da', '218.43')
-            ->assertJsonPath('riepilogo.stima_a', '259.79')
+            ->assertJsonPath('riepilogo.stima_iva_inclusa', '231.45')
+            ->assertJsonPath('riepilogo.stima_da', '206.79')
+            ->assertJsonPath('riepilogo.stima_a', '248.66')
             ->assertJsonPath('riepilogo.completo', true)
-            ->assertJsonPath('verdetto.scostamento_pct', '-5.3')
+            ->assertJsonPath('verdetto.scostamento_pct', '-0.6')
             ->assertJsonPath('verdetto.esito', 'equo')
             ->assertJsonCount(6, 'dettaglio');
 
         $salvata = DB::connection('import')->table('quote_requests')->first();
-        $this->assertSame(['230.00', '242.84', 'equo'], [$salvata->importo_preventivo, $salvata->stima_calcolata, $salvata->esito]);
+        $this->assertSame(['230.00', '231.45', 'equo'], [$salvata->importo_preventivo, $salvata->stima_calcolata, $salvata->esito]);
         $this->assertNull($salvata->altro_intervento);
     }
 
     public function test_preventivo_senza_iva_si_porta_al_lordo(): void
     {
-        // 200 € + IVA 22% = 244 €: +0,5% sulla stima, equo
+        // 200 € + IVA 22% = 244 €: +5,4% sulla stima, equo
         $this->postJson('/api/verifica', $this->verificaPanda(['importo_preventivo' => 200, 'iva_inclusa' => false]))->assertOk()
             ->assertJsonPath('preventivo_iva_inclusa', '244.00')
-            ->assertJsonPath('verdetto.scostamento_pct', '0.5')
+            ->assertJsonPath('verdetto.scostamento_pct', '5.4')
             ->assertJsonPath('verdetto.esito', 'equo');
     }
 
@@ -237,7 +237,7 @@ class ApiTest extends TestCase
         $r = $this->postJson('/api/verifica', $this->verificaLavori(['Tagliando completo', 'Freni anteriori'], ['importo_preventivo' => 500]))
             ->assertOk()->assertJsonCount(2, 'lavori')
             ->assertJsonPath('lavori.0.nome', 'Tagliando completo')
-            ->assertJsonPath('lavori.0.riepilogo.stima_iva_inclusa', '242.84')
+            ->assertJsonPath('lavori.0.riepilogo.stima_iva_inclusa', '231.45')
             ->assertJsonPath('lavori.1.nome', 'Freni anteriori')
             ->assertJsonPath('riepilogo.completo', true);
         $this->assertContains($r->json('verdetto.esito'), ['equo', 'sopra_media', 'anomalo']);

@@ -38,19 +38,19 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Panda (319)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '230');
 
-        $this->assertSame('98.33', $s->ricambiNetto);
-        $this->assertSame('24.58', $s->ricaricoNetto);
+        $this->assertSame('90.86', $s->ricambiNetto);
+        $this->assertSame('22.72', $s->ricaricoNetto);
         $this->assertSame('76.14', $s->manodoperaNetto);
-        $this->assertSame('199.05', $s->imponibile);
-        $this->assertSame('43.79', $s->iva);
-        $this->assertSame('242.84', $s->stimaIvaInclusa);
-        $this->assertSame('218.43', $s->stimaDa);
-        $this->assertSame('259.79', $s->stimaA);
+        $this->assertSame('189.71', $s->imponibile);
+        $this->assertSame('41.74', $s->iva);
+        $this->assertSame('231.45', $s->stimaIvaInclusa);
+        $this->assertSame('206.79', $s->stimaDa);
+        $this->assertSame('248.66', $s->stimaA);
         $this->assertSame([5, 5], [$s->ricambiRichiesti, $s->ricambiConPrezzo]);
-        $this->assertSame(['35', '26', '39'], [$s->ricambiVerificatiPct, $s->ricambiIndicativiPct, $s->ricambiStimatiPct]);
+        $this->assertSame(['58', '0', '42'], [$s->ricambiVerificatiPct, $s->ricambiIndicativiPct, $s->ricambiStimatiPct]);
         $this->assertTrue($s->completo);
         $this->assertSame([], $s->mancanti);
-        $this->assertSame(['-5.3', 'equo', null], [$s->scostamentoPct, $s->esito, $s->avviso]);
+        $this->assertSame(['-0.6', 'equo', null], [$s->scostamentoPct, $s->esito, $s->avviso]);
     }
 
     public function test_dettaglio_tagliando_panda(): void
@@ -60,7 +60,7 @@ class CalcoloStimaTest extends TestCase
         $this->assertSame(['Candela', 'Filtro abitacolo', 'Filtro aria', 'Filtro olio', 'Olio motore', 'Manodopera (tempario, tariffa assunzione)'],
             array_column($righe, 'voce'));
         $filtro = $righe[3];
-        $this->assertSame(['MANN-FILTER', 'W 610/3', '8.06', 'rilevato', '25', '10.08', '5.51', '14.64'],
+        $this->assertSame(['MANN-FILTER', 'W 610/3', '4.34', 'rilevato', '25', '5.43', '5.34', '5.51'],
             [$filtro['produttore'], $filtro['codice'], $filtro['prezzo_unitario_netto'], $filtro['metodo'],
                 $filtro['ricarico_pct'], $filtro['totale_netto'], $filtro['da'], $filtro['a']]);
         $manodopera = $righe[5];
@@ -71,9 +71,9 @@ class CalcoloStimaTest extends TestCase
     public static function verdetti(): array
     {
         return [
-            'sopra la media' => ['300', '23.5', 'sopra_media', null],
-            'anomalo' => ['350', '44.1', 'anomalo', null],
-            'molto sotto, con avviso' => ['150', '-38.2', 'equo', 'molto sotto la stima: verifica cosa è incluso'],
+            'sopra la media' => ['285', '23.1', 'sopra_media', null],
+            'anomalo' => ['350', '51.2', 'anomalo', null],
+            'molto sotto, con avviso' => ['150', '-35.2', 'equo', 'molto sotto la stima: verifica cosa è incluso'],
         ];
     }
 
@@ -89,10 +89,10 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200');
 
-        $this->assertSame(['158.73', '135.75', '180.67'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['153.85', '134.11', '169.89'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertFalse($s->completo);
         $this->assertSame(['Olio motore (quantità non nota)'], $s->mancanti);
-        $this->assertSame(['26.0', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['30.0', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_qualita_originale_senza_prezzi(): void
@@ -109,7 +109,7 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Golf VII (5G1)', 'Freni anteriori', 'economico', 'concessionaria', 'Lazio');
 
-        $this->assertSame(['195.56', '180.30', '202.72'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['193.81', '181.65', '217.38'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertTrue($s->completo);
         $this->assertNull($s->esito);
     }

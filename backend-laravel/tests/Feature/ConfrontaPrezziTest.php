@@ -108,15 +108,15 @@ class ConfrontaPrezziTest extends TestCase
 
     public function test_ricambio_con_due_gruppi_concordi_ha_un_valore_nuovo_che_passa_le_regole(): void
     {
-        // filtro olio Panda: oggi 8.06 netti (rilevato). Due gruppi diversi, prezzi IVA inclusa.
+        // filtro olio Panda: oggi 4.34 netti (rilevato). Due gruppi diversi, prezzi IVA inclusa.
         $this->confronta([
-            'ricambio;MANN-FILTER|W 610/3;Negozio A;Gruppo A;https://a.example;2026-12-01;10,00;si;pubblico;no;;',
-            'ricambio;MANN-FILTER|W 610/3;Negozio B;Gruppo B;https://b.example;2026-12-01;10,50;si;pubblico;no;;',
+            'ricambio;MANN-FILTER|W 610/3;Negozio A;Gruppo A;https://a.example;2026-12-01;5,30;si;pubblico;no;;',
+            'ricambio;MANN-FILTER|W 610/3;Negozio B;Gruppo B;https://b.example;2026-12-01;5,40;si;pubblico;no;;',
         ]);
 
         $r = $this->riga('Ricambi', 'Codice', 'W 610/3');
-        $this->assertSame('8.06', $this->euro($r['Valore oggi']));
-        $this->assertSame('8.40', $this->euro($r['Valore nuovo']));     // mediana di 8.20 e 8.61 netti
+        $this->assertSame('4.34', $this->euro($r['Valore oggi']));
+        $this->assertSame('4.39', $this->euro($r['Valore nuovo']));     // mediana di 4.34 e 4.43 netti
         $this->assertSame(2, (int) $r['Gruppi']);
         $this->assertSame('sì', $r['Passerebbe le regole']);
         $this->assertNotEmpty($r['Motivo']);
@@ -261,20 +261,20 @@ class ConfrontaPrezziTest extends TestCase
         $this->confronta([]);
 
         $r = $this->rigaEffetto('Panda (319)', 'Tagliando completo', 'generica', 'Lombardia');
-        $this->assertSame('242.84', $this->euro($r['Stima oggi']));
-        $this->assertSame('242.84', $this->euro($r['Stima nuova']));
+        $this->assertSame('231.45', $this->euro($r['Stima oggi']));
+        $this->assertSame('231.45', $this->euro($r['Stima nuova']));
     }
 
     public function test_effetto_sulle_stime_con_una_tariffa_nuova(): void
     {
         // Panda tagliando, generica Lombardia: 1.41 ore fatturate × 54 €/h oggi. Con 44 €/h la manodopera
-        // scende di 1.41 × 10 = 14.10 netti, cioè 17.20 IVA inclusa: 242.84 → 225.64.
+        // scende di 1.41 × 10 = 14.10 netti, cioè 17.20 IVA inclusa: 231.45 → 214.25.
         $this->confronta([
             'tariffa;nord|generica;Indagine;Gruppo I;;2026-06-01;44,00;no;;;area;',
         ]);
 
         $r = $this->rigaEffetto('Panda (319)', 'Tagliando completo', 'generica', 'Lombardia');
-        $this->assertSame('225.64', $this->euro($r['Stima nuova']));
+        $this->assertSame('214.25', $this->euro($r['Stima nuova']));
     }
 
     public function test_il_database_non_cambia(): void

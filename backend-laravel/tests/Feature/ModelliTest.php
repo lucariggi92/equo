@@ -64,8 +64,13 @@ class ModelliTest extends TestCase
 
         $this->assertSame('rilevato', $prezzo->metodo);
         $this->assertFalse($prezzo->da_avvalorare);
-        $this->assertSame('8.0615', $prezzo->prezzo_netto);
+        $this->assertSame('4.3401', $prezzo->prezzo_netto);
         $this->assertSame(2, $prezzo->campioni()->where('scartato', false)->count());
+
+        // accanto al prezzo dei negozi resta sempre la stima D5 fatta senza di lui, e lo scarto in %
+        $this->assertNotNull($prezzo->prezzo_stimato);
+        $atteso = round(((float) $prezzo->prezzo_netto - (float) $prezzo->prezzo_stimato) / (float) $prezzo->prezzo_stimato * 100, 1);
+        $this->assertEqualsWithDelta($atteso, (float) $prezzo->scarto_stima_pct, 0.05);
     }
 
     public function test_valori_correnti_di_prezzi_tariffe_e_ricarichi(): void

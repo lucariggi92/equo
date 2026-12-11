@@ -572,14 +572,19 @@ def main(path, prova):
         stime_fatte[metodo] += 1
 
     # backtest: nascondo ogni prezzo reale e lo ristimo con il metodo
-    errori, dettaglio_bt = defaultdict(list), []
-    for code, (prezzo, _) in sorted(prezzi_reali.items()):
+    # e (decisione PM 2026-12-11) salvo accanto a ogni prezzo dei negozi la stima D5 fatta senza di lui:
+    # la colonna scarto_stima_pct dice quanto il negozio si discosta dalla stima
+    errori, dettaglio_bt, scarti_stima = defaultdict(list), [], []
+    for code, (prezzo, metodo_p) in sorted(prezzi_reali.items()):
         if code not in code_meta:
             continue
         comp, qual = code_meta[code]
         chiavi = [k for (k, c), d in slots.items() if c == comp and d.get(qual) == code]
         st = stima(code, comp, qual, chiavi, escludi=code)
+        sql.append(f"UPDATE part_prices SET prezzo_stimato = {round(st[1], 4) if st else 'NULL'} WHERE valido_al IS NULL AND ricambio_id = "
+                   f"(SELECT id FROM spare_parts WHERE produttore = {q(code[0])} AND codice = {q(code[1])});")
         if st:
+            scarti_stima.append((code, comp, metodo_p, prezzo, st[1], (prezzo - st[1]) / st[1]))
             errori[st[0]].append(abs(st[1] - prezzo) / prezzo)
             dettaglio_bt.append(f'{code[0]} {code[1]} ({comp}{", " + sott.get(code) if sott.get(code) else ""}): reale {prezzo:.2f}, '
                                 f'stima {st[1]:.2f} [{st[0]}], errore {abs(st[1] - prezzo) / prezzo * 100:.0f}%')
@@ -804,6 +809,16 @@ def main(path, prova):
     if tutti:
         lines += [f"  tutti i metodi: {statistics.median(tutti) * 100:.0f}% (mediana su {len(tutti)} prezzi reali)"]
     lines += [f"    {x}" for x in dettaglio_bt]
+    lines += ["", "Scarto tra prezzo dei negozi e stima D5 (salvato in part_prices.scarto_stima_pct):"]
+    if scarti_stima:
+        ass = [abs(x[5]) for x in scarti_stima]
+        lines += [f"  {len(scarti_stima)} prezzi: scarto mediano {statistics.median(ass) * 100:.0f}%, "
+                  f"entro ±25%: {sum(a <= 0.25 for a in ass)}, oltre ±50% (da ricontrollare): {sum(a > 0.50 for a in ass)}"]
+        for (prod, cod), comp, met, p_, s_, d_ in sorted(scarti_stima, key=lambda x: -abs(x[5])):
+            lines += [f"    {prod} {cod} ({comp}, {met}): negozi {p_:.2f}, stima {s_:.2f}, scarto {d_ * 100:+.0f}%"
+                      + ("  << DA RICONTROLLARE" if abs(d_) > 0.50 else "")]
+    else:
+        lines += ["  nessuno"]
     if avvisi:
         lines += ["", "ATTENZIONE, pulizia non completa:"] + [f"  {a}" for a in avvisi]
     lines += ["", f"Righe scartate: {len(scarti)}"]

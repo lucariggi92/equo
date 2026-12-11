@@ -75,6 +75,8 @@ erDiagram
     enum tipo_fonte "ufficiale o media"
     enum metodo "scala D5"
     bool da_avvalorare
+    decimal prezzo_stimato "stima D5 senza questo prezzo"
+    decimal scarto_stima_pct "negozi contro stima, %"
     tinyint n_campioni
     date valido_dal
     date valido_al }
