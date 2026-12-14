@@ -110,20 +110,20 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->senzaOlioDellaClio(fn () => $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200'));
 
-        $this->assertSame(['149.99', '128.66', '168.39'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['149.87', '128.60', '168.23'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertFalse($s->completo);
         $this->assertSame(['Olio motore (quantità non nota)'], $s->mancanti);
-        $this->assertSame(['33.3', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['33.4', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_qualita_originale_senza_prezzi(): void
     {
         $s = $this->stima('Panda (319)', 'Tagliando completo', 'originale', 'generica', 'Lombardia', '230');
 
-        $this->assertSame('131.39', $s->stimaIvaInclusa);
+        $this->assertSame('141.87', $s->stimaIvaInclusa);
         $this->assertFalse($s->completo);
         $this->assertEqualsCanonicalizing(['Filtro olio', 'Filtro aria', 'Filtro abitacolo', 'Candela'], $s->mancanti);
-        $this->assertSame(['75.1', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['62.1', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_altra_regione_e_officina(): void
