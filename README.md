@@ -47,7 +47,7 @@
 |---|---|
 | **Cosa fa** | Scegli regione, marca, modello, intervento, qualità dei ricambi, tipo di officina e importo del preventivo. EQUO calcola una stima equa, la confronta con il preventivo e dà un verdetto (equo, sopra la media, anomalo) con lo spaccato dei costi e un messaggio cordiale da mandare al meccanico. |
 | **A che punto è** | Il **pilota funziona da capo a fondo** su 11 modelli (12 versioni), 10 interventi e 20 regioni: database, API, area riservata e sito sono completi, provati e protetti. **Non è ancora online.** |
-| **Il limite** | Non è il software: sono **i dati**. Solo 13 prezzi dei ricambi su 81 sono verificati su più negozi (altri 42 vengono da un solo negozio); tariffe orarie e ricarichi sono ancora ipotesi dichiarate. La sezione [Il problema vero: i dati](#il-problema-vero-i-dati) lo spiega con i numeri. |
+| **Il limite** | Non è il software: sono **i dati**. Solo 13 prezzi dei ricambi su 99 sono verificati su più negozi (altri 60 vengono da un solo negozio); tariffe orarie e ricarichi sono ancora ipotesi dichiarate. La sezione [Il problema vero: i dati](#il-problema-vero-i-dati) lo spiega con i numeri. |
 | **Il prossimo lavoro** | La ricerca dei dati: fonti ufficiali per i prezzi dei ricambi, ore di lavoro per motore, regole di confronto con i prezzi pubblicati online, e dopo il lancio i preventivi veri degli utenti. |
 
 ## Il sito oggi
@@ -134,7 +134,7 @@ flowchart LR
 
 ### Fase 1 — Database (MySQL 8.4)
 
-- **25 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 81 codici ricambio), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
+- **25 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 99 codici ricambio), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
 - **Scala di affidabilità dei prezzi**: *rilevato* (2 o più negozi indipendenti), *indicativo* (1 negozio), *stimato* (mediana dei pezzi simili della stessa marca o della stessa categoria, con il metodo dichiarato).
 - **4 procedure**: calcolo di stima e verdetto, controlli di copertura (cosa manca per ogni versione), taratura con i valori di mercato pubblicati.
 - **Import da Excel** con controlli (fonti, date, IVA, scarto dei prezzi oltre il ±50% dalla mediana) e caricamento "tutto o niente"; backup e ripristino verificati con un inventario.
@@ -192,7 +192,7 @@ Il software fa quello che deve. **Il punto debole è la qualità dei numeri da c
 
 | Dato | Quantità | Da dove viene |
 |---|---|---|
-| Prezzi dei ricambi | 81 | **13 verificati** su 2 o più negozi, 42 indicativi (1 negozio), 26 stimati dalla mediana della categoria (25 sono ricambi di cui non conosciamo ancora il codice). Per ogni prezzo dei negozi si salva anche quanto si discosta dalla stima: oggi lo scarto tipico è del 23% |
+| Prezzi dei ricambi | 99 | **13 verificati** su 2 o più negozi, 60 indicativi (1 negozio), 26 stimati: 25 dalla mediana della categoria (ricambi di cui non conosciamo ancora il codice) e 1 dal rapporto tra qualità (codice noto, ma nessun negozio lo vende). Per ogni prezzo dei negozi si salva anche quanto si discosta dalla stima: oggi lo scarto tipico è del 20% |
 | Prezzi "solidi" (verificati, concordi entro il 25%, recenti) | **4** | gli altri 9 verificati hanno negozi che differiscono più del 25% |
 | Ore di lavoro | 114 | 95 da tempario, **19 ipotesi** |
 | Tariffe orarie (20 regioni × 3 tipi di officina) | 60 | **tutte ipotesi**: le fonti pubblicate non sono concordi |

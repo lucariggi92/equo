@@ -11,6 +11,7 @@ use App\Services\Stima\Decimale;
 use App\Services\Stima\LavoriCompresi;
 use App\Services\Stima\Stima;
 use App\Services\Stima\StimaLavori;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -85,14 +86,34 @@ class CalcoloStimaTest extends TestCase
         $this->assertSame([$scostamento, $esito, $avviso], [$s->scostamentoPct, $s->esito, $s->avviso]);
     }
 
+    /**
+     * Dal 14/12/2026 tutte le versioni hanno la quantità d'olio: per provare il caso "olio mancante" si toglie
+     * per un momento la riga dell'olio del tagliando della Clio in equo_test e la si rimette subito dopo.
+     */
+    private function senzaOlioDellaClio(callable $calcolo): mixed
+    {
+        $olio = DB::connection('import')->table('intervention_components')
+            ->where('variante_id', Variant::whereHas('modello', fn ($q) => $q->where('nome', 'Clio IV (BH)'))->value('id'))
+            ->where('intervento_id', Intervention::where('nome', 'Tagliando completo')->value('id'))
+            ->where('componente_id', DB::table('components')->where('descrizione', 'Olio motore')->value('id'));
+        $riga = (array) $olio->clone()->first();
+        $this->assertNotEmpty($riga, 'la Clio dovrebbe avere la riga dell\'olio');
+        $olio->clone()->delete();
+        try {
+            return $calcolo();
+        } finally {
+            DB::connection('import')->table('intervention_components')->insert($riga);
+        }
+    }
+
     public function test_tagliando_senza_olio_non_e_completo(): void
     {
-        $s = $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200');
+        $s = $this->senzaOlioDellaClio(fn () => $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200'));
 
-        $this->assertSame(['153.85', '134.11', '169.89'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['141.15', '126.87', '152.75'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertFalse($s->completo);
         $this->assertSame(['Olio motore (quantità non nota)'], $s->mancanti);
-        $this->assertSame(['30.0', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['41.7', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_qualita_originale_senza_prezzi(): void
@@ -194,7 +215,7 @@ class CalcoloStimaTest extends TestCase
 
     public function test_un_lavoro_incompleto_toglie_il_verdetto_e_dice_quale(): void
     {
-        $s = $this->lavori('Clio IV (BH)', ['Tagliando completo', 'Freni anteriori'], '500');
+        $s = $this->senzaOlioDellaClio(fn () => $this->lavori('Clio IV (BH)', ['Tagliando completo', 'Freni anteriori'], '500'));
 
         $this->assertFalse($s->totale->completo);
         $this->assertSame('dati_insufficienti', $s->totale->esito);
