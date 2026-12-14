@@ -47,7 +47,7 @@
 |---|---|
 | **Cosa fa** | Scegli regione, marca, modello, intervento, qualità dei ricambi, tipo di officina e importo del preventivo. EQUO calcola una stima equa, la confronta con il preventivo e dà un verdetto (equo, sopra la media, anomalo) con lo spaccato dei costi e un messaggio cordiale da mandare al meccanico. |
 | **A che punto è** | Il **pilota funziona da capo a fondo** su 11 modelli (12 versioni), 10 interventi e 20 regioni: database, API, area riservata e sito sono completi, provati e protetti. **Non è ancora online.** |
-| **Il limite** | Non è il software: sono **i dati**. 99 prezzi dei ricambi su 121 sono verificati su più negozi indipendenti, ma 3 vengono ancora da un solo negozio e 19 sono stimati; tariffe orarie e ricarichi sono ancora ipotesi dichiarate. La sezione [Il problema vero: i dati](#il-problema-vero-i-dati) lo spiega con i numeri. |
+| **Il limite** | Non è il software: sono **i dati**. 134 prezzi dei ricambi su 151 sono verificati su più negozi indipendenti, ma 4 vengono ancora da un solo negozio e 13 sono stimati; tariffe orarie e ricarichi sono ancora ipotesi dichiarate. La sezione [Il problema vero: i dati](#il-problema-vero-i-dati) lo spiega con i numeri. |
 | **Il prossimo lavoro** | La ricerca dei dati: fonti ufficiali per i prezzi dei ricambi, ore di lavoro per motore, regole di confronto con i prezzi pubblicati online, e dopo il lancio i preventivi veri degli utenti. |
 
 ## Il sito oggi
@@ -134,7 +134,7 @@ flowchart LR
 
 ### Fase 1 — Database (MySQL 8.4)
 
-- **25 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 99 codici ricambio), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
+- **25 tabelle**: catalogo (marche, modelli, versioni, interventi, componenti, 151 ricambi, di cui 140 con codice reale), prezzi con **storico** (un prezzo non si sovrascrive mai, si chiude e se ne apre uno nuovo), oltre 150 fonti con il loro livello di affidabilità, ore di lavoro, tariffe orarie per regione e tipo di officina, ricarichi, valori di mercato pubblicati, richieste anonime. Schema: [`database-mysql/SCHEMA.md`](database-mysql/SCHEMA.md).
 - **Scala di affidabilità dei prezzi**: *rilevato* (2 o più negozi indipendenti), *indicativo* (1 negozio), *stimato* (mediana dei pezzi simili della stessa marca o della stessa categoria, con il metodo dichiarato).
 - **4 procedure**: calcolo di stima e verdetto, controlli di copertura (cosa manca per ogni versione), taratura con i valori di mercato pubblicati.
 - **Import da Excel** con controlli (fonti, date, IVA, scarto dei prezzi oltre il ±50% dalla mediana) e caricamento "tutto o niente"; backup e ripristino verificati con un inventario.
@@ -192,8 +192,8 @@ Il software fa quello che deve. **Il punto debole è la qualità dei numeri da c
 
 | Dato | Quantità | Da dove viene |
 |---|---|---|
-| Prezzi dei ricambi | 121 | **99 verificati** su 2 o più negozi indipendenti, 3 indicativi (1 negozio), 19 stimati: 18 dalla mediana della categoria (ricambi di cui non conosciamo ancora il codice) e 1 dal rapporto tra qualità (codice noto, ma nessun negozio lo vende). Per ogni prezzo dei negozi si salva anche quanto si discosta dalla stima: oggi lo scarto tipico è del 18% |
-| Prezzi "solidi" (verificati, concordi entro il 25%, recenti) | **30** | gli altri 69 verificati hanno negozi che differiscono più del 25% |
+| Prezzi dei ricambi | 151 | **134 verificati** su 2 o più negozi indipendenti, 4 indicativi (1 negozio), 13 stimati: 11 dalla mediana della categoria (ricambi di cui non conosciamo ancora il codice) e 2 dalla mediana della stessa marca (codice noto, ma nessun negozio lo vende da solo). Per ogni prezzo dei negozi si salva anche quanto si discosta dalla stima: oggi lo scarto tipico è del 20% |
+| Prezzi "solidi" (verificati, concordi entro il 25%, recenti) | **53** | gli altri 81 verificati hanno negozi che differiscono più del 25% |
 | Ore di lavoro | 114 | 95 da tempario, **19 ipotesi** |
 | Tariffe orarie (20 regioni × 3 tipi di officina) | 60 | **tutte ipotesi**: le fonti pubblicate non sono concordi |
 | Ricarichi sui ricambi | 6 | **ipotesi** |
@@ -206,7 +206,7 @@ Il software fa quello che deve. **Il punto debole è la qualità dei numeri da c
 3. **I costi per modello e motore quasi non esistono online.** Un censimento di 28 fonti sulle 109 combinazioni versione × intervento del pilota: 1 combinazione ha 3 o più fonti italiane, 4 ne hanno 2, 67 ne hanno 1 (quasi sempre un sito che a sua volta stima), 37 nessuna. E nessuna di queste fonti indica motore o generazione, quindi servono solo come controllo.
 4. **Niente fatture reali**: la taratura si fa senza fatture, con i valori di mercato pubblicati.
 
-**Un esempio concreto.** Per il tagliando della Panda in officina generica, le due forbici pubblicate (una rivista: 160–180 €; un sito che stima: 115–255 €) hanno una mediana di circa 177,50 €; la stima di EQUO è 231,45 €, circa il **30% sopra**. La tariffa oraria sembra in linea (54 €/ora contro una mediana pubblicata di 50 €/ora): lo scarto viene soprattutto da ricambi e ricarico. Con due sole fonti non basta per correggere, ma indica dove guardare.
+**Un esempio concreto.** Per il tagliando della Panda in officina generica, le due forbici pubblicate (una rivista: 160–180 €; un sito che stima: 115–255 €) hanno una mediana di circa 177,50 €; la stima di EQUO è 203,17 €, circa il **14% sopra** (era 231,45 €, il 30% sopra, prima di avere il prezzo reale dell'olio). La tariffa oraria sembra in linea (54 €/ora contro una mediana pubblicata di 50 €/ora): lo scarto residuo è da cercare tra ricambi e ricarico. Con due sole fonti non basta per correggere, ma indica dove guardare.
 
 ## Su cosa mi concentro adesso
 

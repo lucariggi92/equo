@@ -261,20 +261,20 @@ class ConfrontaPrezziTest extends TestCase
         $this->confronta([]);
 
         $r = $this->rigaEffetto('Panda (319)', 'Tagliando completo', 'generica', 'Lombardia');
-        $this->assertSame('231.45', $this->euro($r['Stima oggi']));
-        $this->assertSame('231.45', $this->euro($r['Stima nuova']));
+        $this->assertSame('203.17', $this->euro($r['Stima oggi']));
+        $this->assertSame('203.17', $this->euro($r['Stima nuova']));
     }
 
     public function test_effetto_sulle_stime_con_una_tariffa_nuova(): void
     {
         // Panda tagliando, generica Lombardia: 1.41 ore fatturate × 54 €/h oggi. Con 44 €/h la manodopera
-        // scende di 1.41 × 10 = 14.10 netti, cioè 17.20 IVA inclusa: 231.45 → 214.25.
+        // scende di 1.41 × 10 = 14.10 netti, cioè 17.20 IVA inclusa: 203.17 → 185.97.
         $this->confronta([
             'tariffa;nord|generica;Indagine;Gruppo I;;2026-06-01;44,00;no;;;area;',
         ]);
 
         $r = $this->rigaEffetto('Panda (319)', 'Tagliando completo', 'generica', 'Lombardia');
-        $this->assertSame('214.25', $this->euro($r['Stima nuova']));
+        $this->assertSame('185.97', $this->euro($r['Stima nuova']));
     }
 
     public function test_il_database_non_cambia(): void

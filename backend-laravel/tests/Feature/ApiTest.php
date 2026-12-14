@@ -137,26 +137,26 @@ class ApiTest extends TestCase
     public function test_verifica_tagliando_panda_e_salva_la_richiesta(): void
     {
         $this->postJson('/api/verifica', $this->verificaPanda())->assertOk()
-            ->assertJsonPath('riepilogo.stima_iva_inclusa', '231.45')
-            ->assertJsonPath('riepilogo.stima_da', '206.79')
-            ->assertJsonPath('riepilogo.stima_a', '248.66')
+            ->assertJsonPath('riepilogo.stima_iva_inclusa', '203.17')
+            ->assertJsonPath('riepilogo.stima_da', '189.85')
+            ->assertJsonPath('riepilogo.stima_a', '216.49')
             ->assertJsonPath('riepilogo.completo', true)
-            ->assertJsonPath('verdetto.scostamento_pct', '-0.6')
-            ->assertJsonPath('verdetto.esito', 'equo')
+            ->assertJsonPath('verdetto.scostamento_pct', '13.2')
+            ->assertJsonPath('verdetto.esito', 'sopra_media')
             ->assertJsonCount(6, 'dettaglio');
 
         $salvata = DB::connection('import')->table('quote_requests')->first();
-        $this->assertSame(['230.00', '231.45', 'equo'], [$salvata->importo_preventivo, $salvata->stima_calcolata, $salvata->esito]);
+        $this->assertSame(['230.00', '203.17', 'sopra_media'], [$salvata->importo_preventivo, $salvata->stima_calcolata, $salvata->esito]);
         $this->assertNull($salvata->altro_intervento);
     }
 
     public function test_preventivo_senza_iva_si_porta_al_lordo(): void
     {
-        // 200 € + IVA 22% = 244 €: +5,4% sulla stima, equo
+        // 200 € + IVA 22% = 244 €: +20,1% sulla stima, sopra la media
         $this->postJson('/api/verifica', $this->verificaPanda(['importo_preventivo' => 200, 'iva_inclusa' => false]))->assertOk()
             ->assertJsonPath('preventivo_iva_inclusa', '244.00')
-            ->assertJsonPath('verdetto.scostamento_pct', '5.4')
-            ->assertJsonPath('verdetto.esito', 'equo');
+            ->assertJsonPath('verdetto.scostamento_pct', '20.1')
+            ->assertJsonPath('verdetto.esito', 'sopra_media');
     }
 
     public function test_intervento_non_in_elenco_si_registra_senza_stima(): void
@@ -210,8 +210,8 @@ class ApiTest extends TestCase
     public function test_campi_in_piu_ignorati(): void
     {
         $this->postJson('/api/verifica', $this->verificaPanda(['stima_calcolata' => 1, 'esito' => 'anomalo', 'id' => 5]))
-            ->assertOk()->assertJsonPath('verdetto.esito', 'equo');
-        $this->assertSame('equo', DB::connection('import')->table('quote_requests')->value('esito'));
+            ->assertOk()->assertJsonPath('verdetto.esito', 'sopra_media');
+        $this->assertSame('sopra_media', DB::connection('import')->table('quote_requests')->value('esito'));
     }
 
     // ---------------------------------------------------------------- /api/verifica con più lavori (N1)
@@ -237,7 +237,7 @@ class ApiTest extends TestCase
         $r = $this->postJson('/api/verifica', $this->verificaLavori(['Tagliando completo', 'Freni anteriori'], ['importo_preventivo' => 500]))
             ->assertOk()->assertJsonCount(2, 'lavori')
             ->assertJsonPath('lavori.0.nome', 'Tagliando completo')
-            ->assertJsonPath('lavori.0.riepilogo.stima_iva_inclusa', '231.45')
+            ->assertJsonPath('lavori.0.riepilogo.stima_iva_inclusa', '203.17')
             ->assertJsonPath('lavori.1.nome', 'Freni anteriori')
             ->assertJsonPath('riepilogo.completo', true);
         $this->assertContains($r->json('verdetto.esito'), ['equo', 'sopra_media', 'anomalo']);

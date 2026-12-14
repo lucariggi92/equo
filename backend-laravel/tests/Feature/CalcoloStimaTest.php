@@ -39,19 +39,19 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Panda (319)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '230');
 
-        $this->assertSame('90.86', $s->ricambiNetto);
-        $this->assertSame('22.72', $s->ricaricoNetto);
+        $this->assertSame('72.32', $s->ricambiNetto);
+        $this->assertSame('18.08', $s->ricaricoNetto);
         $this->assertSame('76.14', $s->manodoperaNetto);
-        $this->assertSame('189.71', $s->imponibile);
-        $this->assertSame('41.74', $s->iva);
-        $this->assertSame('231.45', $s->stimaIvaInclusa);
-        $this->assertSame('206.79', $s->stimaDa);
-        $this->assertSame('248.66', $s->stimaA);
+        $this->assertSame('166.53', $s->imponibile);
+        $this->assertSame('36.64', $s->iva);
+        $this->assertSame('203.17', $s->stimaIvaInclusa);
+        $this->assertSame('189.85', $s->stimaDa);
+        $this->assertSame('216.49', $s->stimaA);
         $this->assertSame([5, 5], [$s->ricambiRichiesti, $s->ricambiConPrezzo]);
-        $this->assertSame(['58', '0', '42'], [$s->ricambiVerificatiPct, $s->ricambiIndicativiPct, $s->ricambiStimatiPct]);
+        $this->assertSame(['100', '0', '0'], [$s->ricambiVerificatiPct, $s->ricambiIndicativiPct, $s->ricambiStimatiPct]);
         $this->assertTrue($s->completo);
         $this->assertSame([], $s->mancanti);
-        $this->assertSame(['-0.6', 'equo', null], [$s->scostamentoPct, $s->esito, $s->avviso]);
+        $this->assertSame(['13.2', 'sopra_media', null], [$s->scostamentoPct, $s->esito, $s->avviso]);
     }
 
     public function test_dettaglio_tagliando_panda(): void
@@ -72,9 +72,9 @@ class CalcoloStimaTest extends TestCase
     public static function verdetti(): array
     {
         return [
-            'sopra la media' => ['285', '23.1', 'sopra_media', null],
-            'anomalo' => ['350', '51.2', 'anomalo', null],
-            'molto sotto, con avviso' => ['150', '-35.2', 'equo', 'molto sotto la stima: verifica cosa è incluso'],
+            'sopra la media' => ['250', '23.0', 'sopra_media', null],
+            'anomalo' => ['310', '52.6', 'anomalo', null],
+            'molto sotto, con avviso' => ['130', '-36.0', 'equo', 'molto sotto la stima: verifica cosa è incluso'],
         ];
     }
 
@@ -130,7 +130,7 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Golf VII (5G1)', 'Freni anteriori', 'economico', 'concessionaria', 'Lazio');
 
-        $this->assertSame(['223.44', '208.77', '250.43'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['269.49', '253.04', '285.94'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertTrue($s->completo);
         $this->assertNull($s->esito);
     }
