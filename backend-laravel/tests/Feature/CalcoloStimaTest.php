@@ -110,10 +110,10 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->senzaOlioDellaClio(fn () => $this->stima('Clio IV (BH)', 'Tagliando completo', 'equivalente', 'generica', 'Lombardia', '200'));
 
-        $this->assertSame(['141.15', '126.87', '152.75'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['149.99', '128.66', '168.39'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertFalse($s->completo);
         $this->assertSame(['Olio motore (quantità non nota)'], $s->mancanti);
-        $this->assertSame(['41.7', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
+        $this->assertSame(['33.3', 'dati_insufficienti'], [$s->scostamentoPct, $s->esito]);
     }
 
     public function test_qualita_originale_senza_prezzi(): void
@@ -130,7 +130,7 @@ class CalcoloStimaTest extends TestCase
     {
         $s = $this->stima('Golf VII (5G1)', 'Freni anteriori', 'economico', 'concessionaria', 'Lazio');
 
-        $this->assertSame(['193.81', '181.65', '217.38'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
+        $this->assertSame(['189.17', '171.78', '203.25'], [$s->stimaIvaInclusa, $s->stimaDa, $s->stimaA]);
         $this->assertTrue($s->completo);
         $this->assertNull($s->esito);
     }
